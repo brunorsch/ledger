@@ -83,8 +83,9 @@ Teste cada regra na camada mais baixa onde ela mora:
   (despesa, receita e seus requests), `GastoFixoFixture` e `RelogioFixture`.
 - Suporte compartilhado fica em `server/src/test/kotlin/br/dev/brunorsch/ledger/server/suporte/`:
   `SuportePostgres` (container do PostgreSQL), `SegurancaTesteConfig` (decoder JWT de
-  teste), `TokenTestes`, a extensão `comAutorizacao()` do MockMvc e a base
-  `SuporteControllerTest` das fatias `@WebMvcTest`.
+  teste), `TokenTestes`, a extensão `comAutorizacao()` do MockMvc e as bases
+  `SuporteControllerTest` (fatias `@WebMvcTest`) e `SuporteRepositorioTest`
+  (fatias `@DataJdbcTest`).
 - No JSON de request: para o caso válido, serialize a fixture com o `JsonMapper`; para
   casos inválidos (campo ausente, valor malformado), escreva o JSON literal no teste,
   porque o defeito é o que está sendo testado.
@@ -226,46 +227,44 @@ class GastoFixoControllerTest : SuporteControllerTest() {
 
 ### Repositório com `@DataJdbcTest`
 
-Use o PostgreSQL do `SuportePostgres`, sem trocar por banco embutido
-(`Replace.NONE`). O `JacksonAutoConfiguration` é necessário porque o `JdbcConfig`
-serializa os parâmetros de cálculo em JSONB. Cada teste roda numa transação desfeita
-no fim. Toda consulta tem um teste com dados de outro usuário.
+Estenda `SuporteRepositorioTest` (pacote `suporte`). Ele usa o PostgreSQL do
+`SuportePostgres` sem trocar por banco embutido, carrega o Jackson (o `JdbcConfig`
+grava os parâmetros de cálculo em JSONB), injeta `jdbcTemplate` e `mesRepository` e
+oferece `inserirUsuario(uid)` e `inserirMes(usuarioId)`. Cada teste roda numa
+transação desfeita no fim. Importe só o repositório testado com `@Import`
+(o `MesRepository`, do Spring Data, já vem na fatia). Toda consulta tem um teste com
+dados de outro usuário. Quando inserir várias linhas, passe `idPublico` distintos,
+porque o das fixtures é fixo e único no banco.
 
 ```kotlin
-@DataJdbcTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@ImportAutoConfiguration(JacksonAutoConfiguration::class)
 @Import(GastoFixoRepository::class)
-class GastoFixoRepositoryTest : SuportePostgres() {
+class GastoFixoRepositoryTest : SuporteRepositorioTest() {
 
 	@Autowired
 	lateinit var gastoFixoRepository: GastoFixoRepository
 
-	@Autowired
-	lateinit var jdbcTemplate: JdbcTemplate
+	private var usuarioId = 0L
+	private var outroUsuarioId = 0L
 
-	@Nested
-	inner class ListarAtivos {
-
-		@Test
-		fun deveRetornarSoOsGastosDoUsuarioQuandoOutroUsuarioTiverGastos() {
-			val usuarioId = inserirUsuario("usuario-1")
-			val outroUsuarioId = inserirUsuario("usuario-2")
-			gastoFixoRepository.criar(GastoFixoFixture.gastoFixo(descricao = "Aluguel", id = null), usuarioId)
-			gastoFixoRepository.criar(GastoFixoFixture.gastoFixo(descricao = "Academia", id = null), outroUsuarioId)
-
-			val gastos = gastoFixoRepository.listarAtivos(usuarioId)
-
-			assertThat(gastos).extracting<String> { it.descricao }.containsExactly("Aluguel")
-		}
+	@BeforeEach
+	fun inserirUsuarios() {
+		usuarioId = inserirUsuario("repositorio-gasto-fixo-1")
+		outroUsuarioId = inserirUsuario("repositorio-gasto-fixo-2")
 	}
 
-	private fun inserirUsuario(uid: String): Long =
-		jdbcTemplate.queryForObject(
-			"INSERT INTO usuarios (sujeito_provedor, identity_provider) VALUES (?, 'google.com') RETURNING id",
-			Long::class.java,
-			uid,
-		)!!
+	@Nested
+	inner class Desativar {
+
+		@Test
+		fun deveRetornarFalsoSemDesativarQuandoGastoFixoForDeOutroUsuario() {
+			val criado = gastoFixoRepository.criar(GastoFixoFixture.gastoFixo(), outroUsuarioId)
+
+			val desativado = gastoFixoRepository.desativar(criado.idPublico, usuarioId)
+
+			assertThat(desativado).isFalse()
+			assertThat(gastoFixoRepository.buscarPorIdPublicoEUsuario(criado.idPublico, outroUsuarioId)!!.ativo).isTrue()
+		}
+	}
 }
 ```
 
