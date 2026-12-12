@@ -14,7 +14,9 @@ import br.dev.brunorsch.ledger.server.exception.ValidacaoException
 import br.dev.brunorsch.ledger.server.repository.GastoFixoRepository
 import br.dev.brunorsch.ledger.server.repository.LancamentoRepository
 import br.dev.brunorsch.ledger.server.repository.MesRepository
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -27,16 +29,18 @@ class MesService(
 	private val gastoFixoRepository: GastoFixoRepository,
 ) {
 
+	/**
+	 * Cria o mês e os lançamentos dos gastos fixos numa única transação. A
+	 * unicidade por usuário e referência é garantida pelo banco, o que cobre
+	 * também duas requisições simultâneas.
+	 */
+	@Transactional
 	fun criar(request: CriarMesRequest, usuarioId: Long): Mes {
 		try {
 			Mes.validarMesReferenciaPrimeiroDia(request.mesReferencia)
 			request.parametrosCalculo.validar()
 		} catch (ex: IllegalArgumentException) {
 			throw ValidacaoException(ex.message!!)
-		}
-
-		if (mesRepository.findByMesReferenciaAndUsuarioId(request.mesReferencia, usuarioId) != null) {
-			throw MesJaExisteException(request.mesReferencia.toString())
 		}
 
 		val mes = Mes(
@@ -50,7 +54,11 @@ class MesService(
 			deficit = Dinheiro.ZERO,
 			criadoEm = Instant.now(),
 		)
-		val salvo = mesRepository.save(mes)
+		val salvo = try {
+			mesRepository.save(mes)
+		} catch (ex: DuplicateKeyException) {
+			throw MesJaExisteException(request.mesReferencia.toString())
+		}
 		gerarLancamentosDeGastosFixos(salvo.id!!, usuarioId)
 		return salvo
 	}
