@@ -94,52 +94,57 @@ class DistribuicaoSobrasTest {
 		}
 	}
 
-	// AC #5: investir=false, lazer=true → flex 70/30 (ess/laz), mantém limite de lazer.
 	@Test
-	fun `investir false e lazer true redistribui flex 70 30 entre essenciais e lazer`() {
-		// restante 1193.08: flex = 596.54, 70% = 417.58 → ess; 30% = 178.96 → laz
-		// ess = 596.54 + 417.58 = 1014.12; laz = 178.96; reservas = 0
+	fun `investir desligado redistribui as reservas 70 30 entre essenciais e lazer`() {
 		val resultado = DistribuicaoSobras.calcular(Dinheiro("1193.08"), PARAMETROS_PADRAO, investir = false, lazer = true)
 
-		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("1014.12"))
-		assertThat(resultado.lazer).isEqualByComparingTo(Dinheiro("178.96"))
+		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("763.57"))
+		assertThat(resultado.lazer).isEqualByComparingTo(Dinheiro("429.51"))
 		assertThat(resultado.reservas).isEqualByComparingTo(Dinheiro.ZERO)
 		assertThat(resultado.deficit).isEqualByComparingTo(Dinheiro.ZERO)
 	}
 
 	@Test
-	fun `investir false e lazer true mantem limite de lazer 700 quando excede`() {
-		// restante 7872.34: restanteAposEssenciais = 6572.34; 30% desse valor excede 700,
-		// então lazer é capado em 700 e o excedente (5872.34) vai para essenciais.
-		// ess = 1300 + 5872.34 = 7172.34; reservas = 0.
-		val resultado = DistribuicaoSobras.calcular(Dinheiro("7872.34"), PARAMETROS_PADRAO, investir = false, lazer = true)
+	fun `investir desligado limita lazer ao teto e manda o excedente para essenciais sem teto`() {
+		val resultado = DistribuicaoSobras.calcular(Dinheiro("5000.00"), PARAMETROS_PADRAO, investir = false, lazer = true)
 
-		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("7172.34"))
+		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("4300.00"))
 		assertThat(resultado.lazer).isEqualByComparingTo(Dinheiro("700.00"))
 		assertThat(resultado.reservas).isEqualByComparingTo(Dinheiro.ZERO)
 	}
 
-	// AC #6: investir=true, lazer=false → flex 50/50 (ess/res), respeita limite de gastos.
 	@Test
-	fun `investir true e lazer false redistribui flex 50 50 entre essenciais e reservas`() {
-		// restante 1193.08: flex = 596.54, 50% = 298.27 → ess
-		// ess = min(596.54 + 298.27, 1300) = 894.81; reservas = 298.27
-		val resultado = DistribuicaoSobras.calcular(Dinheiro("1193.08"), PARAMETROS_PADRAO, investir = true, lazer = false)
+	fun `investir desligado usa proporcao 70 30 fixa independente dos percentuais do snapshot`() {
+		val parametros = PARAMETROS_PADRAO.copy(
+			percentuais = ParametrosCalculo.Percentuais(
+				essenciais = BigDecimal("0.50"),
+				lazer = BigDecimal("0.40"),
+			),
+		)
 
-		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("894.81"))
-		assertThat(resultado.lazer).isEqualByComparingTo(Dinheiro.ZERO)
-		assertThat(resultado.reservas).isEqualByComparingTo(Dinheiro("298.27"))
+		val resultado = DistribuicaoSobras.calcular(Dinheiro("1000.00"), parametros, investir = false, lazer = true)
+
+		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("570.00"))
+		assertThat(resultado.lazer).isEqualByComparingTo(Dinheiro("430.00"))
+		assertThat(resultado.reservas).isEqualByComparingTo(Dinheiro.ZERO)
 	}
 
 	@Test
-	fun `investir true e lazer false aplica cap de essenciais 1300`() {
-		// restante 7872.34: flex = 6572.34, 50% = 3286.17 → ess capado em 1300
-		// reservas = 7872.34 - 1300 = 6572.34
-		val resultado = DistribuicaoSobras.calcular(Dinheiro("7872.34"), PARAMETROS_PADRAO, investir = true, lazer = false)
+	fun `lazer desligado divide o lazer ao meio entre essenciais e reservas`() {
+		val resultado = DistribuicaoSobras.calcular(Dinheiro("1193.08"), PARAMETROS_PADRAO, investir = true, lazer = false)
+
+		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("775.50"))
+		assertThat(resultado.lazer).isEqualByComparingTo(Dinheiro.ZERO)
+		assertThat(resultado.reservas).isEqualByComparingTo(Dinheiro("417.58"))
+	}
+
+	@Test
+	fun `lazer desligado limita essenciais ao teto e manda o excedente para reservas`() {
+		val resultado = DistribuicaoSobras.calcular(Dinheiro("5000.00"), PARAMETROS_PADRAO, investir = true, lazer = false)
 
 		assertThat(resultado.essenciais).isEqualByComparingTo(Dinheiro("1300.00"))
 		assertThat(resultado.lazer).isEqualByComparingTo(Dinheiro.ZERO)
-		assertThat(resultado.reservas).isEqualByComparingTo(Dinheiro("6572.34"))
+		assertThat(resultado.reservas).isEqualByComparingTo(Dinheiro("3700.00"))
 	}
 
 	// AC #7: investir=false, lazer=false → tudo em essenciais, sem teto.

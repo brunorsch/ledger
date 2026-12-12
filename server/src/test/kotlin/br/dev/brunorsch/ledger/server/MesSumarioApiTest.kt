@@ -128,8 +128,8 @@ class MesSumarioApiTest : SuportePostgres() {
 			comAutorizacao()
 		}
 			.andExpect { status { isOk() } }
-			.andExpect { jsonPath("$.distribuicao.essenciais") { value("1014.12") } }
-			.andExpect { jsonPath("$.distribuicao.lazer") { value("178.96") } }
+			.andExpect { jsonPath("$.distribuicao.essenciais") { value("763.57") } }
+			.andExpect { jsonPath("$.distribuicao.lazer") { value("429.51") } }
 			.andExpect { jsonPath("$.distribuicao.reservas") { value("0.00") } }
 			.andExpect { jsonPath("$.distribuicao.deficit") { value("0.00") } }
 	}
@@ -156,9 +156,9 @@ class MesSumarioApiTest : SuportePostgres() {
 			comAutorizacao()
 		}
 			.andExpect { status { isOk() } }
-			.andExpect { jsonPath("$.distribuicao.essenciais") { value("894.81") } }
+			.andExpect { jsonPath("$.distribuicao.essenciais") { value("775.50") } }
 			.andExpect { jsonPath("$.distribuicao.lazer") { value("0.00") } }
-			.andExpect { jsonPath("$.distribuicao.reservas") { value("298.27") } }
+			.andExpect { jsonPath("$.distribuicao.reservas") { value("417.58") } }
 			.andExpect { jsonPath("$.distribuicao.deficit") { value("0.00") } }
 	}
 

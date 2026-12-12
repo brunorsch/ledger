@@ -143,8 +143,8 @@ class MesAlternanciasApiTest : SuportePostgres() {
 			comAutorizacao()
 		}
 			.andExpect { status { isOk() } }
-			.andExpect { jsonPath("$.distribuicao.essenciais") { value("1014.12") } }
-			.andExpect { jsonPath("$.distribuicao.lazer") { value("178.96") } }
+			.andExpect { jsonPath("$.distribuicao.essenciais") { value("763.57") } }
+			.andExpect { jsonPath("$.distribuicao.lazer") { value("429.51") } }
 			.andExpect { jsonPath("$.distribuicao.reservas") { value("0.00") } }
 	}
 

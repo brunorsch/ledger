@@ -18,6 +18,7 @@ data class DistribuicaoSobras(
 	val deficit: Dinheiro,
 ) {
 	companion object {
+		private val PROPORCAO_LAZER_SEM_INVESTIR: BigDecimal = BigDecimal("0.30")
 		private val DOIS: BigDecimal = BigDecimal(2)
 
 		/**
@@ -30,20 +31,19 @@ data class DistribuicaoSobras(
 		 * - `lazer = min(percentual de lazer × restante, teto de lazer)`
 		 * - `reservas = restante - essenciais - lazer`
 		 *
-		 * Alternâncias:
-		 * - `investir=false, lazer=true`: o restante após os essenciais base é
-		 *   redistribuído — o lazer absorve sua fatia (percentual de lazer,
-		 *   limitada ao teto de lazer) e o que sobra vai para essenciais.
-		 * - `investir=true, lazer=false`: o restante após os essenciais base é
-		 *   dividido em duas metades — uma vai para essenciais (limitada ao
-		 *   teto de essenciais) e a outra para reservas. O excedente de
-		 *   essenciais permanece em reservas.
+		 * Alternâncias, aplicadas sobre a regra base:
+		 * - `investir=false, lazer=true`: as reservas são redistribuídas, 30%
+		 *   para lazer e 70% para essenciais. O lazer respeita o teto de lazer e
+		 *   o excedente vai para essenciais, cujo teto é ignorado.
+		 * - `investir=true, lazer=false`: o lazer é dividido ao meio entre
+		 *   essenciais e reservas. Essenciais respeita o teto de essenciais e o
+		 *   excedente vai para reservas.
 		 * - `investir=false, lazer=false`: o restante vai inteiro para
 		 *   essenciais, sem teto.
 		 *
-		 * Essenciais não tem alternância: é sempre tratado como ligado por
-		 * construção do algoritmo. Por isso [calcular] só expõe `investir` e
-		 * `lazer` — não há valor inválido que precise ser rejeitado.
+		 * As proporções 70/30 e 50/50 são fixas: não dependem dos percentuais do
+		 * snapshot. Essenciais não tem alternância, por isso [calcular] só expõe
+		 * `investir` e `lazer`.
 		 *
 		 * Quando `restante <= 0`, todas as categorias recebem zero e o déficit
 		 * exposto é igual a `|restante|`. Modo de arredondamento: HALF_UP,
@@ -64,55 +64,32 @@ data class DistribuicaoSobras(
 				)
 			}
 
-			val percentualEssenciais = parametros.percentuais.essenciais
-			val percentualLazer = parametros.percentuais.lazer
 			val tetoEssenciais = parametros.tetos.essenciais
 			val tetoLazer = parametros.tetos.lazer
-
-			val essenciaisBase = restante.multiply(percentualEssenciais).min(tetoEssenciais)
-			val restanteAposEssenciais = restante.subtract(essenciaisBase)
-			val lazerBase = restante.multiply(percentualLazer).min(tetoLazer)
+			val essenciaisBase = restante.multiply(parametros.percentuais.essenciais).min(tetoEssenciais)
+			val lazerBase = restante.multiply(parametros.percentuais.lazer).min(tetoLazer)
+			val reservasBase = restante.subtract(essenciaisBase).subtract(lazerBase)
 
 			return when {
-				investir && lazer -> {
-					val reservas = restante.subtract(essenciaisBase).subtract(lazerBase)
-					DistribuicaoSobras(
-						essenciais = essenciaisBase,
-						lazer = lazerBase,
-						reservas = reservas,
-						deficit = Dinheiro.ZERO,
-					)
-				}
+				investir && lazer -> semDeficit(essenciaisBase, lazerBase, reservasBase)
 				!investir && lazer -> {
-					val adicionaisLazer = restanteAposEssenciais.multiply(percentualLazer).min(tetoLazer)
-					val adicionaisEssenciais = restanteAposEssenciais.subtract(adicionaisLazer)
-					val essenciais = essenciaisBase.sum(adicionaisEssenciais)
-					val reservas = restante.subtract(essenciais).subtract(adicionaisLazer)
-					DistribuicaoSobras(
-						essenciais = essenciais,
-						lazer = adicionaisLazer,
-						reservas = reservas,
-						deficit = Dinheiro.ZERO,
-					)
+					val lazerFinal = lazerBase.sum(reservasBase.multiply(PROPORCAO_LAZER_SEM_INVESTIR)).min(tetoLazer)
+					semDeficit(restante.subtract(lazerFinal), lazerFinal, Dinheiro.ZERO)
 				}
 				investir && !lazer -> {
-					val adicionaisEssenciais = restanteAposEssenciais.divide(DOIS, 2)
-					val essenciais = essenciaisBase.sum(adicionaisEssenciais).min(tetoEssenciais)
-					val reservas = restante.subtract(essenciais)
-					DistribuicaoSobras(
-						essenciais = essenciais,
-						lazer = Dinheiro.ZERO,
-						reservas = reservas,
-						deficit = Dinheiro.ZERO,
-					)
+					val essenciaisFinal = essenciaisBase.sum(lazerBase.divide(DOIS, 2)).min(tetoEssenciais)
+					semDeficit(essenciaisFinal, Dinheiro.ZERO, restante.subtract(essenciaisFinal))
 				}
-				else -> DistribuicaoSobras(
-					essenciais = restante,
-					lazer = Dinheiro.ZERO,
-					reservas = Dinheiro.ZERO,
-					deficit = Dinheiro.ZERO,
-				)
+				else -> semDeficit(restante, Dinheiro.ZERO, Dinheiro.ZERO)
 			}
 		}
+
+		private fun semDeficit(essenciais: Dinheiro, lazer: Dinheiro, reservas: Dinheiro) =
+			DistribuicaoSobras(
+				essenciais = essenciais,
+				lazer = lazer,
+				reservas = reservas,
+				deficit = Dinheiro.ZERO,
+			)
 	}
 }
