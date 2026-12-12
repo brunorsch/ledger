@@ -30,6 +30,7 @@ class MesService(
 	fun criar(request: CriarMesRequest, usuarioId: Long): Mes {
 		try {
 			Mes.validarMesReferenciaPrimeiroDia(request.mesReferencia)
+			request.parametrosCalculo.validar()
 		} catch (ex: IllegalArgumentException) {
 			throw ValidacaoException(ex.message!!)
 		}

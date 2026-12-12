@@ -224,6 +224,57 @@ class MesApiTest : SuportePostgres() {
 			.andExpect { jsonPath("$.alternarLazer") { value(true) } }
 	}
 
+	@Test
+	fun deveRetornarBadRequestSemGravarMesQuandoPercentualPassarDeCemPorCento() {
+		val request = REQUEST_OUTUBRO.replace("\"lazer\": 0.30", "\"lazer\": 1.10")
+
+		mockMvc.post("/api/v1/meses") {
+			comAutorizacao()
+			contentType = MediaType.APPLICATION_JSON
+			content = request
+		}
+			.andExpect { status { isBadRequest() } }
+			.andExpect { jsonPath("$.mensagem") { value("percentuais.lazer deve estar entre 0 e 1 (0% e 100%): 1.10") } }
+
+		assertMesOutubroNaoGravado()
+	}
+
+	@Test
+	fun deveRetornarBadRequestSemGravarMesQuandoSomaDosPercentuaisPassarDeCemPorCento() {
+		val request = REQUEST_OUTUBRO.replace("\"essenciais\": 0.50", "\"essenciais\": 0.80")
+
+		mockMvc.post("/api/v1/meses") {
+			comAutorizacao()
+			contentType = MediaType.APPLICATION_JSON
+			content = request
+		}
+			.andExpect { status { isBadRequest() } }
+
+		assertMesOutubroNaoGravado()
+	}
+
+	@Test
+	fun deveRetornarBadRequestSemGravarMesQuandoTetoForNegativo() {
+		val request = REQUEST_OUTUBRO.replace("\"lazer\": \"700.00\"", "\"lazer\": \"-700.00\"")
+
+		mockMvc.post("/api/v1/meses") {
+			comAutorizacao()
+			contentType = MediaType.APPLICATION_JSON
+			content = request
+		}
+			.andExpect { status { isBadRequest() } }
+
+		assertMesOutubroNaoGravado()
+	}
+
+	private fun assertMesOutubroNaoGravado() {
+		mockMvc.get("/api/v1/meses") {
+			comAutorizacao()
+			param("referencia", "2026-10")
+		}
+			.andExpect { status { isNotFound() } }
+	}
+
 	private fun criarMes(request: String): String {
 		val resposta = mockMvc.post("/api/v1/meses") {
 			comAutorizacao()
