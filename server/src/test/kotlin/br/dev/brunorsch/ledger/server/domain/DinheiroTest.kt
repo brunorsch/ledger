@@ -3,9 +3,10 @@ package br.dev.brunorsch.ledger.server.domain
 import java.math.BigDecimal
 import org.assertj.core.api.Assertions.assertThat
 import kotlin.test.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DinheiroTest {
@@ -19,14 +20,28 @@ class DinheiroTest {
 		assertThat(deString).isEqualByComparingTo(deBigDecimal)
 	}
 
-	// AC #2: mesma grandeza, escalas diferentes: compareTo == 0, equals == false.
-	@Test
-	fun `mesma grandeza com escalas diferentes tem compareTo zero mas equals false`() {
-		val doisComUmaCasa = Dinheiro(BigDecimal("2.0"))
-		val doisComDuasCasas = Dinheiro(BigDecimal("2.00"))
+	@ParameterizedTest
+	@CsvSource("10, 10.00", "10.5, 10.50", "10.50, 10.50", "10.005, 10.01", "10.004, 10.00")
+	fun deveNormalizarParaEscalaDoisQuandoCriado(entrada: String, esperado: String) {
+		val dinheiro = Dinheiro(entrada)
 
-		assertThat(doisComUmaCasa).isEqualByComparingTo(doisComDuasCasas)
-		assertFalse(doisComUmaCasa == doisComDuasCasas)
+		assertThat(dinheiro.valor.scale()).isEqualTo(2)
+		assertThat(dinheiro.valor.toPlainString()).isEqualTo(esperado)
+	}
+
+	@ParameterizedTest
+	@CsvSource("-10, -10.00", "-10.5, -10.50", "-10.005, -10.01")
+	fun deveNormalizarParaEscalaDoisQuandoCriadoComAllowNegative(entrada: String, esperado: String) {
+		val dinheiro = Dinheiro.allowNegative(entrada)
+
+		assertThat(dinheiro.valor.scale()).isEqualTo(2)
+		assertThat(dinheiro.valor.toPlainString()).isEqualTo(esperado)
+	}
+
+	@Test
+	fun deveSerIgualQuandoMesmaGrandezaVierComEscalasDiferentes() {
+		assertEquals(Dinheiro("10"), Dinheiro("10.00"))
+		assertEquals(Dinheiro(BigDecimal("2.0")).hashCode(), Dinheiro(BigDecimal("2.00")).hashCode())
 	}
 
 	@Test

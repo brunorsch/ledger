@@ -334,6 +334,26 @@ class LancamentoApiTest : SuportePostgres() {
 			.andExpect { jsonPath("$.valor") { value("25.50") } }
 	}
 
+	@Test
+	fun deveResponderValorComDuasCasasQuandoRequestTrouxerMenosCasas() {
+		val mesId = criarMes()
+
+		mockMvc.post("/api/v1/meses/$mesId/lancamentos") {
+			comAutorizacao()
+			contentType = MediaType.APPLICATION_JSON
+			content = """{"tipo": "RECEITA", "descricao": "freelance", "valor": "10.5"}"""
+		}
+			.andExpect { status { isCreated() } }
+			.andExpect { jsonPath("$.valor") { value("10.50") } }
+
+		mockMvc.get("/api/v1/meses/$mesId/sumario") {
+			comAutorizacao()
+		}
+			.andExpect { status { isOk() } }
+			.andExpect { jsonPath("$.receitas") { value("10.50") } }
+			.andExpect { jsonPath("$.distribuicao.essenciais") { value("5.25") } }
+	}
+
 	private fun criarMes(request: String = REQUEST_OUTUBRO): String {
 		val resposta = mockMvc.post("/api/v1/meses") {
 			comAutorizacao()

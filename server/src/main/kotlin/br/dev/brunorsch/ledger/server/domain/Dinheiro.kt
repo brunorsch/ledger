@@ -10,13 +10,10 @@ import java.math.RoundingMode
  * - Sempre não negativo. O construtor padrão rejeita valores negativos com
  *   [IllegalArgumentException]. Para representar valores com sinal (ex.: déficit
  *   do mês), use [allowNegative].
- * - Sempre com no máximo 2 casas decimais. Valores recebidos com escala maior que 2
- *   são arredondados na criação com [RoundingMode.HALF_UP], o único modo de
- *   arredondamento do domínio. Ex.: `Dinheiro("0.125")` é `0.13`.
- * - Escalas menores que 2 são preservadas, então `equals`/`hashCode` seguem a
- *   semântica do [BigDecimal] subjacente, que considera a escala:
- *   `Dinheiro(BigDecimal("2.0")) == Dinheiro(BigDecimal("2.00"))` é `false`.
- *   Compare valores monetários sempre por [compareTo], nunca por `equals`.
+ * - Sempre com escala 2. A escala é normalizada na criação com
+ *   [RoundingMode.HALF_UP], o único modo de arredondamento do domínio:
+ *   `Dinheiro("10")` é `10.00` e `Dinheiro("0.125")` é `0.13`. Assim, valores
+ *   iguais também são iguais no `equals`, que no [BigDecimal] considera a escala.
  */
 @JvmInline
 value class Dinheiro private constructor(val valor: BigDecimal) : Comparable<Dinheiro> {
@@ -56,7 +53,7 @@ value class Dinheiro private constructor(val valor: BigDecimal) : Comparable<Din
 	companion object {
 
 		/** Zero, singleton. */
-		val ZERO: Dinheiro = Dinheiro(BigDecimal.ZERO.setScale(2))
+		val ZERO: Dinheiro = Dinheiro(normalizar(BigDecimal.ZERO))
 
 		/** Cria a partir de uma string (ex.: `"1193.08"`), normalizando e validando. */
 		operator fun invoke(valor: String): Dinheiro = criar(BigDecimal(valor))
@@ -78,7 +75,6 @@ value class Dinheiro private constructor(val valor: BigDecimal) : Comparable<Din
 			return Dinheiro(normalizado)
 		}
 
-		private fun normalizar(valor: BigDecimal): BigDecimal =
-			if (valor.scale() > 2) valor.setScale(2, RoundingMode.HALF_UP) else valor
+		private fun normalizar(valor: BigDecimal): BigDecimal = valor.setScale(2, RoundingMode.HALF_UP)
 	}
 }
