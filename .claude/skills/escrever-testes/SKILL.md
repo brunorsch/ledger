@@ -1,0 +1,314 @@
+---
+name: escrever-testes
+description: Padrão de testes do backend do Ledger (Kotlin, Spring Boot 4, JUnit 5, MockK, Testcontainers). Diz qual tipo de teste escrever para cada camada, como nomear, como organizar com @Nested e como usar as fixtures. Use sempre que for criar, alterar ou revisar testes em server/src/test.
+---
+
+# Escrever testes do backend
+
+Os testes seguem o padrão do repositório sicredi-sessao-votacao, com uma diferença
+intencional: teste que precisa de banco usa PostgreSQL real (Testcontainers), nunca H2.
+
+## Qual teste escrever
+
+| O que está sendo testado | Tipo de teste | Sobe Spring? | Banco |
+|---|---|---|---|
+| Regra de domínio (`domain`): cálculo, validação, conversão | Unitário puro | Não | Não |
+| Regra de service: orquestração, exceções, o que é salvo | Unitário com MockK | Não | Não |
+| Controller: status, validação de entrada, JSON, mapeamento de erros, 401 | Fatia `@WebMvcTest` com `@MockkBean` | Só a camada web | Não |
+| Repositório: SQL, filtro por `usuario_id`, `NUMERIC`, `JSONB` | `@DataJdbcTest` | Só a camada de dados | PostgreSQL real |
+| Fluxo completo de um endpoint | Integração `@SpringBootTest` | Tudo | PostgreSQL real |
+
+Teste cada regra na camada mais baixa onde ela mora:
+
+- Validação de entrada, códigos de status e mensagens do `ApiExceptionHandler`: teste de controller.
+- Regras dos services (mês duplicado, não encontrado, o que é gravado, datas): teste de service.
+- Consultas e isolamento por `usuario_id` no SQL: teste de repositório.
+- A integração ponta a ponta cobre só o **caminho feliz de cada endpoint** e o
+  **isolamento entre usuários**, além do que só se verifica com tudo junto (migrações,
+  segurança com token real, empacotamento do front, health check, geração dos
+  lançamentos de gastos fixos na criação do mês). Não repita nela os cenários de erro
+  já cobertos embaixo.
+
+## Estrutura
+
+- Uma classe de teste por classe de produção, com o mesmo nome mais `Test`, no mesmo
+  pacote (`service/GastoFixoService.kt` → `service/GastoFixoServiceTest.kt`). A
+  integração de um recurso fica no pacote raiz, com sufixo `ApiTest`.
+- Um `@Nested inner class` por método público, com o nome do método em PascalCase
+  (`criar` → `inner class Criar`).
+- Nome do teste em camelCase no formato `deve<Resultado>Quando<Condicao>`:
+  `deveLancarNaoEncontradoQuandoGastoFixoForDeOutroUsuario`. Sem crases e sem espaços.
+  Se não houver condição relevante, use só `deve<Resultado>`.
+- Arrange, act e assert separados por uma linha em branco, sem comentários.
+- Sem comentários do tipo `// AC #n`: o nome do teste descreve o comportamento, não a task.
+- Vários cenários da mesma regra viram `@ParameterizedTest` com `name`, nunca um laço
+  `for` dentro do teste, para cada cenário aparecer com nome próprio no relatório.
+- Dinheiro: compare com `isEqualByComparingTo` (AssertJ), nunca com `isEqualTo`.
+- Asserções com AssertJ. Mocks com MockK; não use Mockito.
+
+## Fixtures e suporte
+
+- Fixtures ficam em `server/src/test/kotlin/br/dev/brunorsch/ledger/server/fixture/`,
+  um `object` por tipo (`GastoFixoFixture`, `MesFixture`, `LancamentoFixture`,
+  `ParametrosCalculoFixture`), com funções que criam o objeto de domínio e os requests.
+- Cada parâmetro tem um valor padrão **fixo e realista** (nada aleatório). O teste
+  sobrescreve por parâmetro nomeado só o que importa para ele, e assim o que importa
+  fica visível no próprio teste:
+
+  ```kotlin
+  object GastoFixoFixture {
+
+  	fun gastoFixo(
+  		descricao: String = "Aluguel",
+  		valorPadrao: Dinheiro = Dinheiro("1500.00"),
+  		ativo: Boolean = true,
+  		id: Long? = 10L,
+  		idPublico: UUID = UUID.fromString("00000000-0000-0000-0000-00000000000a"),
+  	) = GastoFixo(descricao, valorPadrao, ativo, id, idPublico)
+
+  	fun criarRequest(
+  		descricao: String = "Aluguel",
+  		valorPadrao: Dinheiro = Dinheiro("1500.00"),
+  	) = CriarGastoFixoRequest(descricao, valorPadrao)
+  }
+  ```
+
+- Datas geradas pelo código vêm de um `java.time.Clock` injetado. No teste unitário,
+  passe `Clock.fixed(...)` e confira o valor exato; não compare com `Instant.now()`.
+- Suporte compartilhado fica em `server/src/test/kotlin/br/dev/brunorsch/ledger/server/suporte/`:
+  `SuportePostgres` (container do PostgreSQL), `SegurancaTesteConfig` (decoder JWT de
+  teste), `TokenTestes` e a extensão `comAutorizacao()` do MockMvc.
+- No JSON de request: para o caso válido, serialize a fixture com o `JsonMapper`; para
+  casos inválidos (campo ausente, valor malformado), escreva o JSON literal no teste,
+  porque o defeito é o que está sendo testado.
+
+## Exemplos
+
+### Unitário de domínio
+
+```kotlin
+class GastoFixoTest {
+
+	@Nested
+	inner class ParaLancamento {
+
+		@Test
+		fun deveGerarDespesaNaoPagaDeOrigemGastoFixoComOValorPadrao() {
+			val gastoFixo = GastoFixoFixture.gastoFixo(valorPadrao = Dinheiro("1500.00"))
+
+			val despesa = gastoFixo.paraLancamento()
+
+			assertThat(despesa.valor).isEqualByComparingTo(Dinheiro("1500.00"))
+			assertThat(despesa.pago).isFalse()
+			assertThat(despesa.origemGastoFixo).isTrue()
+		}
+	}
+}
+```
+
+### Unitário de service com MockK
+
+Mocke só os colaboradores do service. Verifique o que foi salvo com `slot` ou `verify`.
+Prefira mocks estritos; use `relaxed = true` só quando o retorno não importa.
+
+```kotlin
+class GastoFixoServiceTest {
+
+	private val gastoFixoRepository = mockk<GastoFixoRepository>()
+	private val gastoFixoService = GastoFixoService(gastoFixoRepository)
+
+	@Nested
+	inner class Alterar {
+
+		@Test
+		fun deveManterOsCamposNaoInformadosQuandoAlterarSoOValor() {
+			val atual = GastoFixoFixture.gastoFixo(descricao = "Aluguel", valorPadrao = Dinheiro("1500.00"))
+			val salvo = slot<GastoFixo>()
+			every { gastoFixoRepository.buscarPorIdPublicoEUsuario(atual.idPublico, 1L) } returns atual
+			every { gastoFixoRepository.atualizar(capture(salvo), 1L) } just Runs
+
+			gastoFixoService.alterar(atual.idPublico, 1L, AlterarGastoFixoRequest(valorPadrao = Dinheiro("1600.00")))
+
+			assertThat(salvo.captured.descricao).isEqualTo("Aluguel")
+			assertThat(salvo.captured.valorPadrao).isEqualByComparingTo(Dinheiro("1600.00"))
+		}
+
+		@Test
+		fun deveLancarNaoEncontradoQuandoGastoFixoForDeOutroUsuario() {
+			val id = UUID.fromString("00000000-0000-0000-0000-00000000000b")
+			every { gastoFixoRepository.buscarPorIdPublicoEUsuario(id, 1L) } returns null
+
+			assertThatThrownBy { gastoFixoService.alterar(id, 1L, AlterarGastoFixoRequest()) }
+				.isInstanceOf(GastoFixoNaoEncontradoException::class.java)
+		}
+	}
+}
+```
+
+### Fatia de controller com `@WebMvcTest`
+
+Importe `SegurancaConfig` e `SegurancaTesteConfig`: a fatia não carrega classes
+`@Configuration` sozinha, e sem elas não há a cadeia de segurança nem o decoder de
+teste. Mocke os services com `@MockkBean`, inclusive o `UsuarioAutenticadoService`.
+
+```kotlin
+@WebMvcTest(GastoFixoController::class)
+@Import(SegurancaConfig::class, SegurancaTesteConfig::class)
+class GastoFixoControllerTest {
+
+	@Autowired
+	lateinit var mockMvc: MockMvc
+
+	@MockkBean
+	lateinit var gastoFixoService: GastoFixoService
+
+	@MockkBean
+	lateinit var usuarioAutenticadoService: UsuarioAutenticadoService
+
+	@BeforeEach
+	fun resolverUsuario() {
+		every { usuarioAutenticadoService.resolver(any()) } returns 1L
+	}
+
+	@Nested
+	inner class Criar {
+
+		@Test
+		fun deveRetornar201ComValorComoStringQuandoRequestForValido() {
+			every { gastoFixoService.criar(1L, any()) } returns GastoFixoFixture.gastoFixo()
+
+			mockMvc.post("/api/v1/gastos-fixos") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = """{"descricao":"Aluguel","valorPadrao":"1500.00"}"""
+			}
+				.andExpect { status { isCreated() } }
+				.andExpect { jsonPath("$.valorPadrao") { value("1500.00") } }
+		}
+
+		@Test
+		fun deveRetornar400SemChamarServiceQuandoValorPadraoForAusente() {
+			mockMvc.post("/api/v1/gastos-fixos") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = """{"descricao":"Aluguel"}"""
+			}
+				.andExpect { status { isBadRequest() } }
+
+			verify(exactly = 0) { gastoFixoService.criar(any(), any()) }
+		}
+
+		@Test
+		fun deveRetornar401QuandoNaoHouverToken() {
+			mockMvc.post("/api/v1/gastos-fixos") {
+				contentType = MediaType.APPLICATION_JSON
+				content = """{"descricao":"Aluguel","valorPadrao":"1500.00"}"""
+			}
+				.andExpect { status { isUnauthorized() } }
+		}
+	}
+
+	@Nested
+	inner class Remover {
+
+		@Test
+		fun deveRetornar404ComMensagemQuandoGastoFixoNaoForEncontrado() {
+			val id = UUID.fromString("00000000-0000-0000-0000-00000000000b")
+			every { gastoFixoService.remover(id, 1L) } throws GastoFixoNaoEncontradoException()
+
+			mockMvc.delete("/api/v1/gastos-fixos/$id") { comAutorizacao() }
+				.andExpect { status { isNotFound() } }
+				.andExpect { jsonPath("$.mensagem") { value("Gasto fixo não encontrado para o usuário atual") } }
+		}
+	}
+}
+```
+
+### Repositório com `@DataJdbcTest`
+
+Use o PostgreSQL do `SuportePostgres`, sem trocar por banco embutido
+(`Replace.NONE`). O `JacksonAutoConfiguration` é necessário porque o `JdbcConfig`
+serializa os parâmetros de cálculo em JSONB. Cada teste roda numa transação desfeita
+no fim. Toda consulta tem um teste com dados de outro usuário.
+
+```kotlin
+@DataJdbcTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(JacksonAutoConfiguration::class)
+@Import(GastoFixoRepository::class)
+class GastoFixoRepositoryTest : SuportePostgres() {
+
+	@Autowired
+	lateinit var gastoFixoRepository: GastoFixoRepository
+
+	@Autowired
+	lateinit var jdbcTemplate: JdbcTemplate
+
+	@Nested
+	inner class ListarAtivos {
+
+		@Test
+		fun deveRetornarSoOsGastosDoUsuarioQuandoOutroUsuarioTiverGastos() {
+			val usuarioId = inserirUsuario("usuario-1")
+			val outroUsuarioId = inserirUsuario("usuario-2")
+			gastoFixoRepository.criar(GastoFixoFixture.gastoFixo(descricao = "Aluguel", id = null), usuarioId)
+			gastoFixoRepository.criar(GastoFixoFixture.gastoFixo(descricao = "Academia", id = null), outroUsuarioId)
+
+			val gastos = gastoFixoRepository.listarAtivos(usuarioId)
+
+			assertThat(gastos).extracting<String> { it.descricao }.containsExactly("Aluguel")
+		}
+	}
+
+	private fun inserirUsuario(uid: String): Long =
+		jdbcTemplate.queryForObject(
+			"INSERT INTO usuarios (sujeito_provedor, identity_provider) VALUES (?, 'google.com') RETURNING id",
+			Long::class.java,
+			uid,
+		)!!
+}
+```
+
+### Integração ponta a ponta
+
+Contexto completo, token assinado pelo `SegurancaTesteConfig` e banco real. Só o
+caminho feliz e o isolamento entre usuários.
+
+```kotlin
+@SpringBootTest
+@AutoConfigureMockMvc
+class GastoFixoApiTest : SuportePostgres() {
+
+	@Autowired
+	lateinit var mockMvc: MockMvc
+
+	@Test
+	fun deveCriarEListarGastoFixoDoUsuario() {
+		criarGastoFixo(TokenTestes.UID_PADRAO, descricao = "Aluguel")
+
+		mockMvc.get("/api/v1/gastos-fixos") { comAutorizacao() }
+			.andExpect { status { isOk() } }
+			.andExpect { jsonPath("$[*].descricao") { value(hasItem("Aluguel")) } }
+	}
+
+	@Test
+	fun deveNaoListarGastosFixosQuandoForemDeOutroUsuario() {
+		criarGastoFixo(TokenTestes.UID_OUTRO, descricao = "Academia")
+
+		mockMvc.get("/api/v1/gastos-fixos") { comAutorizacao() }
+			.andExpect { jsonPath("$[*].descricao") { value(not(hasItem("Academia"))) } }
+	}
+}
+```
+
+## Dependências
+
+MockK (`io.mockk:mockk`), springmockk (`com.ninja-squad:springmockk`, para
+`@MockkBean`) e `spring-boot-starter-security-oauth2-resource-server-test`: no Spring
+Boot 4, sem esse starter a fatia `@WebMvcTest` não configura o Spring Security e o
+contexto não sobe.
+
+## Verificação
+
+- Durante o ciclo: `./gradlew :server:test --tests '*NomeDaClasseTest'`.
+- No fim: `./gradlew :server:test` completo (precisa do Docker).

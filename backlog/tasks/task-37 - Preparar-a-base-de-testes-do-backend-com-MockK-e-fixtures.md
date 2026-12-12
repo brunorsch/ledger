@@ -4,6 +4,7 @@ title: Preparar a base de testes do backend com MockK e fixtures
 status: To Do
 assignee: []
 created_date: '2026-12-12T00:22:15Z'
+updated_date: '2026-12-12T01:35:21Z'
 labels:
   - testes
   - backend
@@ -28,3 +29,9 @@ ordinal: 37000
 - [ ] #4 O suporte de Testcontainers e de autenticação dos testes fica num pacote de suporte, separado das classes de teste
 - [ ] #5 A suíte `./gradlew :server:test` continua verde
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Descoberto na TASK-36 (2026-12-11), validado num rascunho descartado: no Spring Boot 4 a fatia @WebMvcTest só configura o Spring Security com a dependência de teste org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test, e precisa de @Import(SegurancaConfig::class, SegurancaTesteConfig::class). springmockk 5.0.1 é compatível com Spring 7. @DataJdbcTest precisa de @AutoConfigureTestDatabase(replace = NONE) e @ImportAutoConfiguration(JacksonAutoConfiguration::class), porque o JdbcConfig depende do JsonMapper. O mockk 1.14.13 já entrou na TASK-21.
+<!-- SECTION:NOTES:END -->

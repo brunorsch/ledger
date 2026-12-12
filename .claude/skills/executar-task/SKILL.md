@@ -28,6 +28,7 @@ Diante de ambiguidade ou decisão de negócio, pare e pergunte. Não decida.
 
 - Só o escopo da task; o que está em "Fora do escopo" não se faz. Trabalho extra descoberto: pergunte se entra na task ou vira task nova.
 - Cada critério de aceite coberto por pelo menos um teste automatizado.
+- Ao escrever ou alterar testes do backend, siga a skill `escrever-testes`.
 - Registre decisões e progresso: `backlog task edit $ARGUMENTS --append-notes "..."`
 
 ## 4. Verificar

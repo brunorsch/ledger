@@ -91,9 +91,15 @@ docker compose -f compose.docker.yml up -d
 
 ## Testes
 
+O padrão completo, com exemplos, está na skill `escrever-testes` (`.claude/skills/escrever-testes/SKILL.md`). Em resumo:
+
 - Cada critério de aceite da task é coberto por pelo menos um teste automatizado.
-- Unitários para os cenários. Integração da API com pelo menos o caminho feliz, usando PostgreSQL real (Testcontainers), nunca banco em memória.
-- Compare valores monetários com `compareTo`, não com `equals`.
+- Cada regra é testada na camada mais baixa onde mora: domínio em unitário puro, services em unitário com MockK, controllers em `@WebMvcTest` com `@MockkBean`, repositórios em `@DataJdbcTest`.
+- Integração ponta a ponta (`@SpringBootTest`) só para o caminho feliz de cada endpoint e o isolamento entre usuários.
+- Banco sempre PostgreSQL real (Testcontainers), nunca banco em memória.
+- Uma classe de teste por classe de produção, no mesmo pacote, com `@Nested` por método público e nomes no formato `deve<Resultado>Quando<Condicao>`.
+- Dados de teste vêm das fixtures compartilhadas, com valores padrão fixos.
+- Compare valores monetários com `compareTo` (`isEqualByComparingTo`), não com `equals`.
 
 ## Fluxo de trabalho
 
