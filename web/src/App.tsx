@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from 'react-router-dom'
 import { AppLayout } from '@/layout/AppLayout'
+import { RedirecionarParaMesAtual } from '@/layout/RedirecionarParaMesAtual'
 import BalancoScreen from '@/screen/BalancoScreen'
 import GastosFixosScreen from '@/screen/GastosFixosScreen'
 import LoginScreen from '@/screen/LoginScreen'
@@ -58,7 +59,7 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <Navigate to={`/meses/${mesAtual()}`} replace />,
+        element: <RedirecionarParaMesAtual />,
       },
       {
         path: 'meses/:referencia',
@@ -77,7 +78,7 @@ const router = createBrowserRouter([
       },
       {
         path: '*',
-        element: <Navigate to={`/meses/${mesAtual()}`} replace />,
+        element: <RedirecionarParaMesAtual />,
       },
     ],
   },

@@ -1,10 +1,10 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Botao } from '@/components'
-import { mesAtual } from '@/format/mes'
 import { useAutenticacao } from '@/auth/useAutenticacao'
 
-const LINK_BALANCO = `/meses/${mesAtual()}`
+// A rota inicial redireciona para o mês corrente no momento do clique.
+const LINK_BALANCO = '/'
 const LINK_GASTOS_FIXOS = '/gastos-fixos'
 
 type ItemNavegacao = {
