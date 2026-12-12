@@ -1,8 +1,9 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Botao, CampoTexto, CampoValor } from '@/components'
+import { useState, type FormEvent } from 'react'
+import { Botao, CampoPercentual, CampoValor } from '@/components'
 import { ErroApi } from '@/api/types'
 import { useCriarMes } from '@/api/queries'
 import { valorDosCentavos } from '@/format/valor'
+import { fracaoDoPercentual } from '@/format/percentual'
 
 const VERSAO_ESQUEMA_PADRAO = 1
 
@@ -60,21 +61,16 @@ export function FormularioCriarMes({
   function validar(): boolean {
     const proximosErros: ErrosFormulario = {}
 
-    const percentualEssenciais = parsearPercentual(essenciais)
-    const percentualLazer = parsearPercentual(lazer)
-
-    if (percentualEssenciais === null) {
+    if (essenciais === '') {
       proximosErros.essenciais = 'Informe um percentual entre 0 e 100.'
     }
 
-    if (percentualLazer === null) {
+    if (lazer === '') {
       proximosErros.lazer = 'Informe um percentual entre 0 e 100.'
     }
 
-    if (percentualEssenciais !== null && percentualLazer !== null) {
-      if (percentualEssenciais + percentualLazer > 100) {
-        proximosErros.lazer = 'A soma dos percentuais não pode passar de 100%.'
-      }
+    if (Number(essenciais) + Number(lazer) > 100) {
+      proximosErros.lazer = 'A soma dos percentuais não pode passar de 100%.'
     }
 
     setErros(proximosErros)
@@ -87,17 +83,14 @@ export function FormularioCriarMes({
 
     if (!validar()) return
 
-    const percentualEssenciais = parsearPercentual(essenciais)!
-    const percentualLazer = parsearPercentual(lazer)!
-
     try {
       await criar.mutateAsync({
         mesReferencia: `${referencia}-01`,
         parametrosCalculo: {
           versaoEsquema: VERSAO_ESQUEMA_PADRAO,
           percentuais: {
-            essenciais: percentualEssenciais / 100,
-            lazer: percentualLazer / 100,
+            essenciais: fracaoDoPercentual(essenciais),
+            lazer: fracaoDoPercentual(lazer),
           },
           tetos: {
             essenciais: valorDosCentavos(tetoEssenciais),
@@ -114,14 +107,6 @@ export function FormularioCriarMes({
     }
   }
 
-  function aoAlterarEssenciais(evento: ChangeEvent<HTMLInputElement>) {
-    setEssenciais(evento.target.value)
-  }
-
-  function aoAlterarLazer(evento: ChangeEvent<HTMLInputElement>) {
-    setLazer(evento.target.value)
-  }
-
   return (
     <form onSubmit={aoSubmeter} className="space-y-5">
       {usandoPadroes && (
@@ -129,24 +114,20 @@ export function FormularioCriarMes({
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <CampoTexto
-          label="Essenciais (%)"
-          inputMode="decimal"
-          value={essenciais}
-          onChange={aoAlterarEssenciais}
+        <CampoPercentual
+          label="Essenciais"
+          percentual={essenciais}
+          onAlterar={setEssenciais}
           erro={erros.essenciais}
           disabled={criar.isPending}
-          placeholder="0,0"
         />
 
-        <CampoTexto
-          label="Lazer (%)"
-          inputMode="decimal"
-          value={lazer}
-          onChange={aoAlterarLazer}
+        <CampoPercentual
+          label="Lazer"
+          percentual={lazer}
+          onAlterar={setLazer}
           erro={erros.lazer}
           disabled={criar.isPending}
-          placeholder="0,0"
         />
       </div>
 
@@ -182,12 +163,4 @@ export function FormularioCriarMes({
       </div>
     </form>
   )
-}
-
-function parsearPercentual(valor: string): number | null {
-  const limpo = valor.replace(',', '.')
-  if (!/^\d+(\.\d{1})?$/.test(limpo)) return null
-  const numero = Number(limpo)
-  if (Number.isNaN(numero) || numero < 0 || numero > 100) return null
-  return numero
 }

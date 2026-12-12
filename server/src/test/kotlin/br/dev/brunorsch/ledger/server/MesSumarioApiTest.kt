@@ -244,6 +244,18 @@ class MesSumarioApiTest : SuportePostgres() {
 			.andExpect { status { isNotFound() } }
 	}
 
+	@Test
+	fun deveCalcularEssenciaisExatosQuandoPercentualForTrintaETresERestanteQuinze() {
+		val id = criarMes(REQUEST_OUTUBRO.replace("\"essenciais\": 0.50", "\"essenciais\": 0.33"))
+		inserirLancamento(id, "RECEITA", "15.00")
+
+		mockMvc.get("/api/v1/meses/$id/sumario") {
+			comAutorizacao()
+		}
+			.andExpect { status { isOk() } }
+			.andExpect { jsonPath("$.distribuicao.essenciais") { value("4.95") } }
+	}
+
 	private fun criarMes(request: String = REQUEST_OUTUBRO): String {
 		val resposta = mockMvc.post("/api/v1/meses") {
 			comAutorizacao()

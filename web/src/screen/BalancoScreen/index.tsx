@@ -4,6 +4,7 @@ import { ErroApi } from '@/api/types'
 import { useLancamentos, useMes, useSumario, useUltimoMes } from '@/api/queries'
 import { Botao, Modal } from '@/components'
 import { centavosDoValor } from '@/format/valor'
+import { percentualDaFracao } from '@/format/percentual'
 import { Header } from './components/Header'
 import { TelaCarregando } from './components/TelaCarregando'
 import { TelaErro } from './components/TelaErro'
@@ -50,16 +51,16 @@ export default function BalancoScreen() {
   const valoresIniciaisFormulario = useMemo(() => {
     if (ultimoMes) {
       return {
-        essenciais: formatarPercentual(ultimoMes.parametrosCalculo.percentuais.essenciais),
-        lazer: formatarPercentual(ultimoMes.parametrosCalculo.percentuais.lazer),
+        essenciais: percentualDaFracao(ultimoMes.parametrosCalculo.percentuais.essenciais),
+        lazer: percentualDaFracao(ultimoMes.parametrosCalculo.percentuais.lazer),
         tetoEssenciais: centavosDoValor(ultimoMes.parametrosCalculo.tetos.essenciais),
         tetoLazer: centavosDoValor(ultimoMes.parametrosCalculo.tetos.lazer),
       }
     }
 
     return {
-      essenciais: '50.0',
-      lazer: '30.0',
+      essenciais: '50',
+      lazer: '30',
       tetoEssenciais: '',
       tetoLazer: '',
     }
@@ -161,8 +162,4 @@ export default function BalancoScreen() {
       <ModaisMes modalAtivo={modalAtivo} mesId={mes.id} onFechar={fecharModal} />
     </div>
   )
-}
-
-function formatarPercentual(fração: number): string {
-  return (fração * 100).toFixed(1)
 }
