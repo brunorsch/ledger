@@ -1,6 +1,5 @@
 package br.dev.brunorsch.ledger.server.dto
 
-import br.dev.brunorsch.ledger.server.domain.Dinheiro
 import br.dev.brunorsch.ledger.server.domain.Mes
 import br.dev.brunorsch.ledger.server.domain.ParametrosCalculo
 import java.time.Instant
@@ -14,7 +13,6 @@ data class MesResponse(
 	val parametrosCalculo: ParametrosCalculo,
 	val alternarInvestir: Boolean,
 	val alternarLazer: Boolean,
-	val deficit: Dinheiro,
 	val criadoEm: Instant,
 ) {
 	companion object {
@@ -24,7 +22,6 @@ data class MesResponse(
 			parametrosCalculo = mes.parametrosCalculo,
 			alternarInvestir = mes.alternarInvestir,
 			alternarLazer = mes.alternarLazer,
-			deficit = mes.deficit,
 			criadoEm = mes.criadoEm,
 		)
 	}

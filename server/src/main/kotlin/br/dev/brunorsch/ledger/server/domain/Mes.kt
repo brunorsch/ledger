@@ -22,7 +22,6 @@ data class Mes(
 	val parametrosCalculo: ParametrosCalculo,
 	val alternarInvestir: Boolean,
 	val alternarLazer: Boolean,
-	val deficit: Dinheiro,
 	val criadoEm: Instant,
 ) {
 	companion object {

@@ -158,11 +158,20 @@ class MigracoesPostgresTest : SuportePostgres() {
 	}
 
 	@Test
+	fun deveNaoTerColunaDeficitQuandoMigracoesForemAplicadas() {
+		val colunas = jdbcTemplate.queryForList(
+			"SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'meses' AND column_name = 'deficit'",
+			String::class.java,
+		)
+
+		assertThat(colunas).isEmpty()
+	}
+
+	@Test
 	fun `colunas monetarias sao numeric 14 2 e nao ha double precision nem real`() {
 		val colunasMonetarias = listOf(
 			"lancamentos" to "valor",
 			"gastos_fixos" to "valor_padrao",
-			"meses" to "deficit",
 		)
 
 		for ((tabela, coluna) in colunasMonetarias) {

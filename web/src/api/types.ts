@@ -4,7 +4,6 @@ export type MesResponse = {
   parametrosCalculo: ParametrosCalculoResponse
   alternarInvestir: boolean
   alternarLazer: boolean
-  deficit: string
   criadoEm: string
 }
 

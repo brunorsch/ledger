@@ -1,6 +1,5 @@
 package br.dev.brunorsch.ledger.server.service
 
-import br.dev.brunorsch.ledger.server.domain.Dinheiro
 import br.dev.brunorsch.ledger.server.domain.DistribuicaoSobras
 import br.dev.brunorsch.ledger.server.domain.Mes
 import br.dev.brunorsch.ledger.server.domain.Sumario
@@ -51,7 +50,6 @@ class MesService(
 			parametrosCalculo = request.parametrosCalculo,
 			alternarInvestir = request.alternarInvestir,
 			alternarLazer = request.alternarLazer,
-			deficit = Dinheiro.ZERO,
 			criadoEm = Instant.now(),
 		)
 		val salvo = try {

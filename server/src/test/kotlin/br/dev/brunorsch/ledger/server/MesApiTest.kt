@@ -51,7 +51,7 @@ class MesApiTest : SuportePostgres() {
 			.andExpect { jsonPath("$.parametrosCalculo.versaoEsquema") { value(1) } }
 			.andExpect { jsonPath("$.alternarInvestir") { value(true) } }
 			.andExpect { jsonPath("$.alternarLazer") { value(true) } }
-			.andExpect { jsonPath("$.deficit") { value("0.00") } }
+			.andExpect { jsonPath("$.deficit") { doesNotExist() } }
 			.andExpect { jsonPath("$.criadoEm") { isNotEmpty() } }
 	}
 
@@ -194,8 +194,6 @@ class MesApiTest : SuportePostgres() {
 			comAutorizacao()
 		}
 			.andExpect { status { isOk() } }
-			.andExpect { jsonPath("$.deficit") { isString() } }
-			.andExpect { jsonPath("$.deficit") { value("0.00") } }
 			.andExpect { jsonPath("$.parametrosCalculo.tetos.essenciais") { isString() } }
 			.andExpect { jsonPath("$.parametrosCalculo.tetos.essenciais") { value("1300.00") } }
 			.andExpect { jsonPath("$.parametrosCalculo.tetos.lazer") { value("700.00") } }
