@@ -83,7 +83,8 @@ Teste cada regra na camada mais baixa onde ela mora:
   (despesa, receita e seus requests), `GastoFixoFixture` e `RelogioFixture`.
 - Suporte compartilhado fica em `server/src/test/kotlin/br/dev/brunorsch/ledger/server/suporte/`:
   `SuportePostgres` (container do PostgreSQL), `SegurancaTesteConfig` (decoder JWT de
-  teste), `TokenTestes` e a extensão `comAutorizacao()` do MockMvc.
+  teste), `TokenTestes`, a extensão `comAutorizacao()` do MockMvc e a base
+  `SuporteControllerTest` das fatias `@WebMvcTest`.
 - No JSON de request: para o caso válido, serialize a fixture com o `JsonMapper`; para
   casos inválidos (campo ausente, valor malformado), escreva o JSON literal no teste,
   porque o defeito é o que está sendo testado.
@@ -153,35 +154,28 @@ class GastoFixoServiceTest {
 
 ### Fatia de controller com `@WebMvcTest`
 
-Importe `SegurancaConfig` e `SegurancaTesteConfig`: a fatia não carrega classes
-`@Configuration` sozinha, e sem elas não há a cadeia de segurança nem o decoder de
-teste. Mocke os services com `@MockkBean`, inclusive o `UsuarioAutenticadoService`.
+Estenda `SuporteControllerTest` (pacote `suporte`). Ele importa `SegurancaConfig` e
+`SegurancaTesteConfig` (a fatia não carrega classes `@Configuration` sozinha), injeta
+`mockMvc` e `jsonMapper`, oferece `json(objeto)` e mocka o `UsuarioAutenticadoService`,
+resolvendo todo token para `MesFixture.USUARIO_ID`. Na classe de teste, mocke só os
+services do controller com `@MockkBean`. Casos de corpo inválido do mesmo endpoint
+vão num `@ParameterizedTest` com `@ValueSource` de JSONs literais. Tratamentos
+transversais do `ApiExceptionHandler` (500, rota inexistente, usuário não encontrado)
+ficam no `ApiExceptionHandlerTest`.
 
 ```kotlin
 @WebMvcTest(GastoFixoController::class)
-@Import(SegurancaConfig::class, SegurancaTesteConfig::class)
-class GastoFixoControllerTest {
-
-	@Autowired
-	lateinit var mockMvc: MockMvc
+class GastoFixoControllerTest : SuporteControllerTest() {
 
 	@MockkBean
 	lateinit var gastoFixoService: GastoFixoService
-
-	@MockkBean
-	lateinit var usuarioAutenticadoService: UsuarioAutenticadoService
-
-	@BeforeEach
-	fun resolverUsuario() {
-		every { usuarioAutenticadoService.resolver(any()) } returns 1L
-	}
 
 	@Nested
 	inner class Criar {
 
 		@Test
 		fun deveRetornar201ComValorComoStringQuandoRequestForValido() {
-			every { gastoFixoService.criar(1L, any()) } returns GastoFixoFixture.gastoFixo()
+			every { gastoFixoService.criar(MesFixture.USUARIO_ID, any()) } returns GastoFixoFixture.gastoFixo()
 
 			mockMvc.post("/api/v1/gastos-fixos") {
 				comAutorizacao()
@@ -220,7 +214,7 @@ class GastoFixoControllerTest {
 		@Test
 		fun deveRetornar404ComMensagemQuandoGastoFixoNaoForEncontrado() {
 			val id = UUID.fromString("00000000-0000-0000-0000-00000000000b")
-			every { gastoFixoService.remover(id, 1L) } throws GastoFixoNaoEncontradoException()
+			every { gastoFixoService.remover(id, MesFixture.USUARIO_ID) } throws GastoFixoNaoEncontradoException()
 
 			mockMvc.delete("/api/v1/gastos-fixos/$id") { comAutorizacao() }
 				.andExpect { status { isNotFound() } }
