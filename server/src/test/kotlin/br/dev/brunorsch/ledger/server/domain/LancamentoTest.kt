@@ -1,73 +1,105 @@
 package br.dev.brunorsch.ledger.server.domain
 
+import br.dev.brunorsch.ledger.server.fixture.LancamentoFixture
+import br.dev.brunorsch.ledger.server.fixture.RelogioFixture
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import kotlin.test.Test
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import java.time.Instant
 
 class LancamentoTest {
 
-	private val agora = Instant.parse("2026-10-16T12:00:00Z")
+	@Nested
+	inner class Construtor {
 
-	@Test
-	fun `valor maior que zero e valido`() {
-		Lancamento.validarValorMaiorQueZero(Dinheiro("10.00"))
+		@Test
+		fun deveGerarIdPublicoProprioQuandoReceitaForCriadaSemId() {
+			val primeira = Lancamento.Receita(Dinheiro("5000.00"), descricao = "Salário")
+			val segunda = Lancamento.Receita(Dinheiro("5000.00"), descricao = "Salário")
+
+			assertThat(primeira.id).isNull()
+			assertThat(primeira.idPublico).isNotEqualTo(segunda.idPublico)
+		}
+
+		@Test
+		fun deveGerarIdPublicoProprioQuandoDespesaForCriadaSemId() {
+			val primeira = Lancamento.Despesa(Dinheiro("250.00"), pago = false, descricao = "Conta de luz")
+			val segunda = Lancamento.Despesa(Dinheiro("250.00"), pago = false, descricao = "Conta de luz")
+
+			assertThat(primeira.id).isNull()
+			assertThat(primeira.idPublico).isNotEqualTo(segunda.idPublico)
+		}
 	}
 
-	@Test
-	fun `valor zero e invalido`() {
-		assertThatThrownBy { Lancamento.validarValorMaiorQueZero(Dinheiro.ZERO) }
-			.isInstanceOf(IllegalArgumentException::class.java)
-			.hasMessage("valor deve ser maior que zero: 0.00")
+	@Nested
+	inner class ValidarValorMaiorQueZero {
+
+		@Test
+		fun deveAceitarQuandoValorForMaiorQueZero() {
+			assertThatCode { Lancamento.validarValorMaiorQueZero(Dinheiro("10.00")) }.doesNotThrowAnyException()
+		}
+
+		@Test
+		fun deveRejeitarComMensagemQuandoValorForZero() {
+			assertThatThrownBy { Lancamento.validarValorMaiorQueZero(Dinheiro.ZERO) }
+				.isInstanceOf(IllegalArgumentException::class.java)
+				.hasMessage("valor deve ser maior que zero: 0.00")
+		}
 	}
 
-	@Test
-	fun `pago true sem pagoEm preenche com agora`() {
-		val despesa = Lancamento.Despesa(Dinheiro("10.00"), pago = false, descricao = "mercado")
+	@Nested
+	inner class AtualizarPago {
 
-		val atualizada = despesa.atualizarPago(novoPago = true, novoPagoEm = null, agora = agora)
+		private val pagoEmAnterior = Instant.parse("2026-10-02T10:00:00Z")
 
-		assertThat(atualizada.pago).isTrue()
-		assertThat(atualizada.pagoEm).isEqualTo(agora)
-	}
+		@Test
+		fun devePreencherPagoEmComAgoraQuandoMarcarComoPagoSemPagoEm() {
+			val despesa = LancamentoFixture.despesa(pago = false)
 
-	@Test
-	fun `pago true com pagoEm informado usa o informado`() {
-		val despesa = Lancamento.Despesa(Dinheiro("10.00"), pago = false, descricao = "mercado")
-		val informado = Instant.parse("2026-10-10T10:00:00Z")
+			val atualizada = despesa.atualizarPago(novoPago = true, novoPagoEm = null, agora = RelogioFixture.AGORA)
 
-		val atualizada = despesa.atualizarPago(novoPago = true, novoPagoEm = informado, agora = agora)
+			assertThat(atualizada.pago).isTrue()
+			assertThat(atualizada.pagoEm).isEqualTo(RelogioFixture.AGORA)
+		}
 
-		assertThat(atualizada.pagoEm).isEqualTo(informado)
-	}
+		@Test
+		fun deveUsarOPagoEmInformadoQuandoMarcarComoPagoComPagoEm() {
+			val despesa = LancamentoFixture.despesa(pago = false)
 
-	@Test
-	fun `pago true mantem pagoEm atual quando nenhum informado`() {
-		val atual = Instant.parse("2026-10-10T10:00:00Z")
-		val despesa = Lancamento.Despesa(Dinheiro("10.00"), pago = true, descricao = "mercado", pagoEm = atual)
+			val atualizada = despesa.atualizarPago(novoPago = true, novoPagoEm = pagoEmAnterior, agora = RelogioFixture.AGORA)
 
-		val atualizada = despesa.atualizarPago(novoPago = true, novoPagoEm = null, agora = agora)
+			assertThat(atualizada.pagoEm).isEqualTo(pagoEmAnterior)
+		}
 
-		assertThat(atualizada.pagoEm).isEqualTo(atual)
-	}
+		@Test
+		fun deveManterOPagoEmAtualQuandoContinuarPagoSemPagoEmInformado() {
+			val despesa = LancamentoFixture.despesa(pago = true, pagoEm = pagoEmAnterior)
 
-	@Test
-	fun `pago false limpa pagoEm`() {
-		val despesa = Lancamento.Despesa(Dinheiro("10.00"), pago = true, descricao = "mercado", pagoEm = agora)
+			val atualizada = despesa.atualizarPago(novoPago = true, novoPagoEm = null, agora = RelogioFixture.AGORA)
 
-		val atualizada = despesa.atualizarPago(novoPago = false, novoPagoEm = null, agora = agora)
+			assertThat(atualizada.pagoEm).isEqualTo(pagoEmAnterior)
+		}
 
-		assertThat(atualizada.pago).isFalse()
-		assertThat(atualizada.pagoEm).isNull()
-	}
+		@Test
+		fun deveLimparPagoEmQuandoMarcarComoNaoPago() {
+			val despesa = LancamentoFixture.despesa(pago = true, pagoEm = pagoEmAnterior)
 
-	@Test
-	fun `pago false ignora pagoEm informado`() {
-		val despesa = Lancamento.Despesa(Dinheiro("10.00"), pago = false, descricao = "mercado")
+			val atualizada = despesa.atualizarPago(novoPago = false, novoPagoEm = null, agora = RelogioFixture.AGORA)
 
-		val atualizada = despesa.atualizarPago(novoPago = false, novoPagoEm = agora, agora = agora)
+			assertThat(atualizada.pago).isFalse()
+			assertThat(atualizada.pagoEm).isNull()
+		}
 
-		assertThat(atualizada.pago).isFalse()
-		assertThat(atualizada.pagoEm).isNull()
+		@Test
+		fun deveIgnorarOPagoEmInformadoQuandoMarcarComoNaoPago() {
+			val despesa = LancamentoFixture.despesa(pago = false)
+
+			val atualizada = despesa.atualizarPago(novoPago = false, novoPagoEm = pagoEmAnterior, agora = RelogioFixture.AGORA)
+
+			assertThat(atualizada.pago).isFalse()
+			assertThat(atualizada.pagoEm).isNull()
+		}
 	}
 }
