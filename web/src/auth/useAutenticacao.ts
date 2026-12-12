@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { encerrarSessao } from '@/api/client'
 import type { FirebaseError } from 'firebase/app'
 import {
   entrarComEmailSenha,
@@ -79,6 +80,8 @@ export const useAutenticacao = create<EstadoAutenticacao>((set) => {
     entrarComEmail: (email, senha) => executarLogin(() => entrarComEmailSenha(email, senha)),
     sair: async () => {
       set({ erro: null })
+      // Revoga as sessões nos outros dispositivos; se falhar, o logout local segue.
+      await encerrarSessao().catch(() => undefined)
       await sairDoFirebase()
     },
   }

@@ -7,6 +7,10 @@ frontend/dist/
 
 .env
 
+# Credencial do service account do Firebase Admin (GOOGLE_APPLICATION_CREDENTIALS).
+firebase-admin*.json
+*service-account*.json
+
 # O .gitignore global ignora .claude/; versiona só a configuração compartilhada do Claude Code.
 !.claude/
 .claude/*

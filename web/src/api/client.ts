@@ -78,6 +78,10 @@ async function requisicao<T>(url: string, opcoes?: RequestInit): Promise<T> {
   return resposta.json() as Promise<T>
 }
 
+export async function encerrarSessao(): Promise<void> {
+  return requisicao<void>(`${API_BASE}/logout`, { method: 'POST' })
+}
+
 export async function obterMesPorReferencia(referencia: string): Promise<MesResponse> {
   return requisicao<MesResponse>(`${API_BASE}/meses?referencia=${encodeURIComponent(referencia)}`)
 }

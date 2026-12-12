@@ -41,6 +41,10 @@ A imagem é gerada pelo Jib a partir do módulo `server`, já com o frontend emb
 - Nenhuma das imagens fixa perfil nem credencial: o banco vem sempre de `DB_URL`,
   `DB_USER` e `DB_PASSWORD` do ambiente.
 - O `local` profile não funciona dentro do container: ele aponta para `localhost:65432`.
+- O logout revoga as sessões no Firebase com o Admin SDK, que lê o arquivo JSON do service
+  account apontado por `GOOGLE_APPLICATION_CREDENTIALS`. Monte o arquivo no container só
+  para leitura (por exemplo, em `/run/secrets/firebase-admin.json`) e aponte a variável
+  para esse caminho. Sem a variável, a aplicação sobe e o `POST /api/v1/logout` responde 503.
 
 O `compose.docker.yml` é autossuficiente (app + postgres) e usa a rede externa `proxy`,
 criada na máquina para o nginx alcançar a aplicação por `http://app:9100`:

@@ -38,6 +38,7 @@ dependencies {
 	implementation("tools.jackson.module:jackson-module-kotlin")
 
 	implementation("org.postgresql:postgresql")
+	implementation("com.google.firebase:firebase-admin:9.12.0")
 	runtimeOnly("org.flywaydb:flyway-database-postgresql")
 
 	// Testing
@@ -51,6 +52,7 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
 	testImplementation("org.assertj:assertj-core")
+	testImplementation("io.mockk:mockk:1.14.13")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

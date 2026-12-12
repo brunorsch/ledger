@@ -41,6 +41,10 @@ class ApiExceptionHandler(
 	fun tratarValidacao(ex: ValidacaoException): ResponseEntity<ErroResponse> =
 		ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErroResponse(ex.message!!))
 
+	@ExceptionHandler(RevogacaoSessaoIndisponivelException::class)
+	fun tratarRevogacaoSessaoIndisponivel(ex: RevogacaoSessaoIndisponivelException): ResponseEntity<ErroResponse> =
+		ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ErroResponse(ex.message!!))
+
 	@ExceptionHandler(UsuarioNaoEncontradoException::class)
 	fun tratarUsuarioNaoEncontrado(ex: UsuarioNaoEncontradoException): ResponseEntity<ErroResponse> =
 		ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ErroResponse(ex.message!!))
