@@ -3,7 +3,8 @@ id: TASK-33
 title: Pré-preencher os tetos do documento ao criar o primeiro mês
 status: To Do
 assignee: []
-created_date: '2026-11-01 06:52'
+created_date: '2026-11-01T06:52:00Z'
+updated_date: '2026-12-12T01:01:41Z'
 labels:
   - frontend
 dependencies: []
@@ -34,3 +35,9 @@ Quando ainda não existe nenhum mês, o formulário de criar mês vem com percen
 <!-- DOD:BEGIN -->
 - [ ] #1 Verificado com `pnpm --dir web lint`, `pnpm --dir web exec tsc -b` e teste manual (o projeto não tem testes de front)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Arquivada por decisão do usuário em 2026-12-11: a TASK-44 (parâmetros padrão para meses novos) cobre o caso, porque o primeiro mês passa a nascer com os padrões configurados (R$ 1.300 e R$ 700 quando não houver configuração).
+<!-- SECTION:NOTES:END -->
