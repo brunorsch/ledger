@@ -1,6 +1,8 @@
-package br.dev.brunorsch.ledger.server
+package br.dev.brunorsch.ledger.server.controller
 
-import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
+import br.dev.brunorsch.ledger.server.fixture.GastoFixoFixture
+import br.dev.brunorsch.ledger.server.fixture.MesFixture
+import br.dev.brunorsch.ledger.server.suporte.SuporteApiTest
 import br.dev.brunorsch.ledger.server.suporte.comAutorizacao
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -9,12 +11,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
-import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 
@@ -23,15 +20,7 @@ import org.springframework.test.web.servlet.post
  * confirmar ou desfazer de verdade, e duas requisições concorrentes precisam
  * de conexões separadas. Por isso os dados são apagados a cada teste.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class MesCriacaoAtomicaApiTest : SuportePostgres() {
-
-	@Autowired
-	lateinit var mockMvc: MockMvc
-
-	@Autowired
-	lateinit var jdbcTemplate: JdbcTemplate
+class MesCriacaoAtomicaApiTest : SuporteApiTest() {
 
 	@BeforeEach
 	fun registrarUsuario() {
@@ -71,9 +60,9 @@ class MesCriacaoAtomicaApiTest : SuportePostgres() {
 
 	@Test
 	fun deveNaoGravarMesNemLancamentosQuandoGeracaoDosGastosFixosFalhar() {
-		criarGastoFixo("aluguel")
-		criarGastoFixo("falha")
-		criarGatilhoQueFalhaNoLancamento("falha")
+		criarGastoFixo(GastoFixoFixture.criarRequest(descricao = "Aluguel"), UID)
+		criarGastoFixo(GastoFixoFixture.criarRequest(descricao = DESCRICAO_QUE_FALHA), UID)
+		criarGatilhoQueFalhaNoLancamento()
 
 		val status = postarMes()
 
@@ -86,33 +75,15 @@ class MesCriacaoAtomicaApiTest : SuportePostgres() {
 		mockMvc.post("/api/v1/meses") {
 			comAutorizacao(UID)
 			contentType = MediaType.APPLICATION_JSON
-			content = """
-				{
-					"mesReferencia": "2026-10-01",
-					"parametrosCalculo": {
-						"versaoEsquema": 1,
-						"percentuais": { "essenciais": 0.50, "lazer": 0.30 },
-						"tetos": { "essenciais": "1300.00", "lazer": "700.00" }
-					}
-				}
-			""".trimIndent()
+			content = json(MesFixture.criarRequest())
 		}.andReturn().response.status
 
-	private fun criarGastoFixo(descricao: String) {
-		mockMvc.post("/api/v1/gastos-fixos") {
-			comAutorizacao(UID)
-			contentType = MediaType.APPLICATION_JSON
-			content = """{"descricao": "$descricao", "valorPadrao": "100.00"}"""
-		}
-			.andExpect { status { isCreated() } }
-	}
-
-	private fun criarGatilhoQueFalhaNoLancamento(descricao: String) {
+	private fun criarGatilhoQueFalhaNoLancamento() {
 		jdbcTemplate.execute(
 			"""
 			CREATE FUNCTION falhar_lancamento() RETURNS trigger AS $$
 			BEGIN
-				IF NEW.descricao = '$descricao' THEN
+				IF NEW.descricao = '$DESCRICAO_QUE_FALHA' THEN
 					RAISE EXCEPTION 'falha simulada na geração dos lançamentos';
 				END IF;
 				RETURN NEW;
@@ -134,5 +105,6 @@ class MesCriacaoAtomicaApiTest : SuportePostgres() {
 
 	companion object {
 		private const val UID = "teste-criacao-atomica"
+		private const val DESCRICAO_QUE_FALHA = "Falha"
 	}
 }

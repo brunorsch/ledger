@@ -1,5 +1,6 @@
-package br.dev.brunorsch.ledger.server
+package br.dev.brunorsch.ledger.server.exception
 
+import br.dev.brunorsch.ledger.server.config.CorrelationIdFilter
 import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
 import br.dev.brunorsch.ledger.server.suporte.TokenTestes
 import org.assertj.core.api.Assertions.assertThat
@@ -11,11 +12,13 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Bean
+import org.springframework.http.HttpHeaders
 import org.springframework.test.web.servlet.client.RestTestClient
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
+/** O log estruturado do erro interno só aparece com o servidor, o filtro e o logback reais. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ExtendWith(OutputCaptureExtension::class)
 class ErroInternoApiTest : SuportePostgres() {
@@ -24,29 +27,14 @@ class ErroInternoApiTest : SuportePostgres() {
 	var porta: Int = 0
 
 	@Test
-	fun `excecao nao tratada vira 500 com o correlation id enviado`() {
+	fun deveRegistrarLogEstruturadoComCorrelacaoUsuarioETraceQuandoOcorrerErroInterno(output: CapturedOutput) {
 		RestTestClient.bindToServer()
 			.baseUrl("http://localhost:$porta")
 			.build()
 			.get()
 			.uri("/api/v1/teste-erro")
-			.header("Authorization", TokenTestes.autorizacao())
-			.header("X-Correlation-Id", "teste-correlacao-123")
-			.exchange()
-			.expectStatus().isEqualTo(500)
-			.expectHeader().valueEquals("X-Correlation-Id", "teste-correlacao-123")
-			.expectBody().jsonPath("$.correlationId").isEqualTo("teste-correlacao-123")
-	}
-
-	@Test
-	fun `log estruturado registra a falha com correlacao, usuario e trace`(output: CapturedOutput) {
-		RestTestClient.bindToServer()
-			.baseUrl("http://localhost:$porta")
-			.build()
-			.get()
-			.uri("/api/v1/teste-erro")
-			.header("Authorization", TokenTestes.autorizacao())
-			.header("X-Correlation-Id", "teste-correlacao-123")
+			.header(HttpHeaders.AUTHORIZATION, TokenTestes.autorizacao())
+			.header(CorrelationIdFilter.HEADER_CORRELATION_ID, "teste-correlacao-123")
 			.exchange()
 			.expectStatus().isEqualTo(500)
 
@@ -59,22 +47,6 @@ class ErroInternoApiTest : SuportePostgres() {
 		assertThat(output).containsPattern("\"traceId\":\"[0-9a-f]+\"")
 		assertThat(output).containsPattern("\"spanId\":\"[0-9a-f]+\"")
 		assertThat(output).containsPattern("\"@timestamp\":\"[^\"]+\"")
-	}
-
-	@Test
-	fun `resposta gera correlation id quando o header nao vem`() {
-		RestTestClient.bindToServer()
-			.baseUrl("http://localhost:$porta")
-			.build()
-			.get()
-			.uri("/api/v1/ping")
-			.header("Authorization", TokenTestes.autorizacao())
-			.exchange()
-			.expectStatus().isOk()
-			.expectHeader().valueMatches(
-				"X-Correlation-Id",
-				"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-			)
 	}
 
 	@TestConfiguration

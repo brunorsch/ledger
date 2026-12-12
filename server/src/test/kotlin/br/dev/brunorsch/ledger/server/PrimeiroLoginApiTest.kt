@@ -39,7 +39,7 @@ class PrimeiroLoginApiTest {
 	}
 
 	@Test
-	fun `primeiro login em banco recem-migrado cria usuario sem colidir com o seed`() {
+	fun deveCriarUsuarioSemColidirComOSeedQuandoForOPrimeiroLoginEmBancoRecemMigrado() {
 		val cliente = RestTestClient.bindToServer().baseUrl("http://localhost:$porta").build()
 
 		cliente.get().uri("/api/v1/gastos-fixos")

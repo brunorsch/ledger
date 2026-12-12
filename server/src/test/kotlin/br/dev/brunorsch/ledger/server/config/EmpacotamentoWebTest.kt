@@ -1,4 +1,4 @@
-package br.dev.brunorsch.ledger.server
+package br.dev.brunorsch.ledger.server.config
 
 import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
 import br.dev.brunorsch.ledger.server.suporte.TokenTestes
@@ -27,7 +27,7 @@ class EmpacotamentoWebTest : SuportePostgres() {
 	var porta: Int = 0
 
 	@Test
-	fun `rota do spa sem extensao devolve o index html`() {
+	fun deveDevolverOIndexHtmlQuandoRotaDoSpaNaoTiverExtensao() {
 		mockMvc.get("/meses/2026-11")
 			.andExpect { status { isOk() } }
 			.andExpect { content { contentTypeCompatibleWith(MediaType.TEXT_HTML) } }
@@ -35,14 +35,14 @@ class EmpacotamentoWebTest : SuportePostgres() {
 	}
 
 	@Test
-	fun `index html e servido sem cache`() {
+	fun deveServirOIndexHtmlSemCache() {
 		mockMvc.get("/index.html")
 			.andExpect { status { isOk() } }
 			.andExpect { header { string("Cache-Control", containsString("no-store")) } }
 	}
 
 	@Test
-	fun `assets com hash sao servidos como imutaveis`() {
+	fun deveServirAssetsComHashComoImutaveis() {
 		mockMvc.get("/assets/app.a1b2c3.js")
 			.andExpect { status { isOk() } }
 			.andExpect { header { string("Cache-Control", containsString("max-age=31536000")) } }
@@ -50,9 +50,9 @@ class EmpacotamentoWebTest : SuportePostgres() {
 	}
 
 	@Test
-	fun `rota de api inexistente continua retornando 404 em json`() {
-		// O MockMvc nao dispara o error dispatch do Boot, entao validamos o 404 JSON
-		// contra o servidor real, que e onde o BasicErrorController responde.
+	fun deveRetornar404EmJsonQuandoRotaDaApiNaoExistir() {
+		// O MockMvc não dispara o error dispatch do Boot, então o 404 em JSON é
+		// validado contra o servidor real, onde o BasicErrorController responde.
 		RestTestClient.bindToServer()
 			.baseUrl("http://localhost:$porta")
 			.build()

@@ -33,7 +33,10 @@ Teste cada regra na camada mais baixa onde ela mora:
 
 - Uma classe de teste por classe de produção, com o mesmo nome mais `Test`, no mesmo
   pacote (`service/GastoFixoService.kt` → `service/GastoFixoServiceTest.kt`). A
-  integração de um recurso fica no pacote raiz, com sufixo `ApiTest`.
+  integração ponta a ponta também fica no pacote da classe de produção que ela
+  exercita, com sufixo `ApiTest` (`controller/MesController.kt` →
+  `controller/MesApiTest.kt`, `config/SegurancaConfig.kt` → `config/SegurancaApiTest.kt`).
+  Só o que não tem classe de produção própria (migrações, health check) fica no pacote raiz.
 - Um `@Nested inner class` por método público, com o nome do método em PascalCase
   (`criar` → `inner class Criar`).
 - Nome do teste em camelCase no formato `deve<Resultado>Quando<Condicao>`:
@@ -84,8 +87,8 @@ Teste cada regra na camada mais baixa onde ela mora:
 - Suporte compartilhado fica em `server/src/test/kotlin/br/dev/brunorsch/ledger/server/suporte/`:
   `SuportePostgres` (container do PostgreSQL), `SegurancaTesteConfig` (decoder JWT de
   teste), `TokenTestes`, a extensão `comAutorizacao()` do MockMvc e as bases
-  `SuporteControllerTest` (fatias `@WebMvcTest`) e `SuporteRepositorioTest`
-  (fatias `@DataJdbcTest`).
+  `SuporteControllerTest` (fatias `@WebMvcTest`), `SuporteRepositorioTest`
+  (fatias `@DataJdbcTest`) e `SuporteApiTest` (integração ponta a ponta).
 - No JSON de request: para o caso válido, serialize a fixture com o `JsonMapper`; para
   casos inválidos (campo ausente, valor malformado), escreva o JSON literal no teste,
   porque o defeito é o que está sendo testado.
@@ -270,32 +273,42 @@ class GastoFixoRepositoryTest : SuporteRepositorioTest() {
 
 ### Integração ponta a ponta
 
-Contexto completo, token assinado pelo `SegurancaTesteConfig` e banco real. Só o
-caminho feliz e o isolamento entre usuários.
+Contexto completo, token assinado pelo `SegurancaTesteConfig` e banco real. Por
+endpoint, só o caminho feliz e o isolamento entre usuários, num `@Nested` por método
+do controller. Estenda `SuporteApiTest` (pacote `suporte`): ele injeta `mockMvc`,
+`jsonMapper` e `jdbcTemplate` e oferece `json(objeto)`, `criarMes`, `criarGastoFixo`
+e `criarLancamento`, que criam pela API a partir das fixtures (com `uid` opcional) e
+devolvem o id público. Não escreva JSON de request nem helper de criação na classe.
+Anote a classe com `@Transactional` para desfazer os dados no fim de cada teste; só
+deixe sem quando o teste precisar confirmar transações de verdade (concorrência,
+rollback), e então apague os dados no `@AfterEach`.
 
 ```kotlin
-@SpringBootTest
-@AutoConfigureMockMvc
-class GastoFixoApiTest : SuportePostgres() {
+@Transactional
+class GastoFixoApiTest : SuporteApiTest() {
 
-	@Autowired
-	lateinit var mockMvc: MockMvc
+	@Nested
+	inner class Listar {
 
-	@Test
-	fun deveCriarEListarGastoFixoDoUsuario() {
-		criarGastoFixo(TokenTestes.UID_PADRAO, descricao = "Aluguel")
+		@Test
+		fun deveListarSoOsGastosFixosAtivos() {
+			criarGastoFixo(GastoFixoFixture.criarRequest(descricao = "Aluguel"))
+			val desativado = criarGastoFixo(GastoFixoFixture.criarRequest(descricao = "Academia"))
+			mockMvc.delete("/api/v1/gastos-fixos/$desativado") { comAutorizacao() }
 
-		mockMvc.get("/api/v1/gastos-fixos") { comAutorizacao() }
-			.andExpect { status { isOk() } }
-			.andExpect { jsonPath("$[*].descricao") { value(hasItem("Aluguel")) } }
-	}
+			mockMvc.get("/api/v1/gastos-fixos") { comAutorizacao() }
+				.andExpect { status { isOk() } }
+				.andExpect { jsonPath("$.length()") { value(1) } }
+				.andExpect { jsonPath("$[0].descricao") { value("Aluguel") } }
+		}
 
-	@Test
-	fun deveNaoListarGastosFixosQuandoForemDeOutroUsuario() {
-		criarGastoFixo(TokenTestes.UID_OUTRO, descricao = "Academia")
+		@Test
+		fun deveNaoListarGastosFixosDeOutroUsuario() {
+			criarGastoFixo(uid = TokenTestes.UID_OUTRO)
 
-		mockMvc.get("/api/v1/gastos-fixos") { comAutorizacao() }
-			.andExpect { jsonPath("$[*].descricao") { value(not(hasItem("Academia"))) } }
+			mockMvc.get("/api/v1/gastos-fixos") { comAutorizacao() }
+				.andExpect { jsonPath("$.length()") { value(0) } }
+		}
 	}
 }
 ```

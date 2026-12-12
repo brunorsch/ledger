@@ -26,7 +26,7 @@ class HealthCheckDownApiTest {
 	var porta: Int = 0
 
 	@Test
-	fun `health fica down quando o banco para`() {
+	fun deveFicarDownQuandoOBancoParar() {
 		val client = RestTestClient.bindToServer(requestFactory()).baseUrl("http://localhost:$porta").build()
 
 		client.get().uri("/actuator/health")
