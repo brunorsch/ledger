@@ -16,6 +16,7 @@ import br.dev.brunorsch.ledger.server.repository.MesRepository
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.time.Instant
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -26,6 +27,7 @@ class MesService(
 	private val mesRepository: MesRepository,
 	private val lancamentoRepository: LancamentoRepository,
 	private val gastoFixoRepository: GastoFixoRepository,
+	private val clock: Clock,
 ) {
 
 	/**
@@ -50,7 +52,7 @@ class MesService(
 			parametrosCalculo = request.parametrosCalculo,
 			alternarInvestir = request.alternarInvestir,
 			alternarLazer = request.alternarLazer,
-			criadoEm = Instant.now(),
+			criadoEm = Instant.now(clock),
 		)
 		val salvo = try {
 			mesRepository.save(mes)

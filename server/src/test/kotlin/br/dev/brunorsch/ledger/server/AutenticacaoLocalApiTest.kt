@@ -1,6 +1,7 @@
 package br.dev.brunorsch.ledger.server
 
 import br.dev.brunorsch.ledger.server.service.UsuarioAutenticadoService
+import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest

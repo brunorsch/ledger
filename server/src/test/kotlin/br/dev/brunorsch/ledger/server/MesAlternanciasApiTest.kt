@@ -1,5 +1,10 @@
 package br.dev.brunorsch.ledger.server
 
+import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
+import br.dev.brunorsch.ledger.server.suporte.TokenTestes
+import br.dev.brunorsch.ledger.server.suporte.comAutorizacao
+import java.math.BigDecimal
+import java.util.UUID
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -14,8 +19,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
-import java.math.BigDecimal
-import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc

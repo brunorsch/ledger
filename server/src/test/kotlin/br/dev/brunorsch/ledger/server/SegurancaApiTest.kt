@@ -1,5 +1,10 @@
 package br.dev.brunorsch.ledger.server
 
+import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
+import br.dev.brunorsch.ledger.server.suporte.TokenTestes
+import java.util.UUID
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -8,9 +13,6 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.client.RestTestClient
-import java.util.UUID
-import javax.crypto.SecretKey
-import javax.crypto.spec.SecretKeySpec
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SegurancaApiTest : SuportePostgres() {

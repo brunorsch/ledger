@@ -58,12 +58,14 @@ Teste cada regra na camada mais baixa onde ela mora:
   ```kotlin
   object GastoFixoFixture {
 
+  	val ID_PUBLICO: UUID = UUID.fromString("00000000-0000-0000-0000-000000000004")
+
   	fun gastoFixo(
   		descricao: String = "Aluguel",
   		valorPadrao: Dinheiro = Dinheiro("1500.00"),
   		ativo: Boolean = true,
-  		id: Long? = 10L,
-  		idPublico: UUID = UUID.fromString("00000000-0000-0000-0000-00000000000a"),
+  		id: Long? = 4L,
+  		idPublico: UUID = ID_PUBLICO,
   	) = GastoFixo(descricao, valorPadrao, ativo, id, idPublico)
 
   	fun criarRequest(
@@ -73,8 +75,12 @@ Teste cada regra na camada mais baixa onde ela mora:
   }
   ```
 
-- Datas geradas pelo código vêm de um `java.time.Clock` injetado. No teste unitário,
-  passe `Clock.fixed(...)` e confira o valor exato; não compare com `Instant.now()`.
+- Datas geradas pelo código vêm do bean `java.time.Clock` (`RelogioConfig`). No teste
+  unitário, passe `RelogioFixture.relogio()` ao service e confira o valor exato contra
+  `RelogioFixture.AGORA`; não compare com `Instant.now()`.
+- Fixtures existentes: `ParametrosCalculoFixture` (50%/30%, tetos R$ 1.300 e R$ 700),
+  `MesFixture` (outubro de 2026, usuário `MesFixture.USUARIO_ID`), `LancamentoFixture`
+  (despesa, receita e seus requests), `GastoFixoFixture` e `RelogioFixture`.
 - Suporte compartilhado fica em `server/src/test/kotlin/br/dev/brunorsch/ledger/server/suporte/`:
   `SuportePostgres` (container do PostgreSQL), `SegurancaTesteConfig` (decoder JWT de
   teste), `TokenTestes` e a extensão `comAutorizacao()` do MockMvc.

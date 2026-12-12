@@ -1,5 +1,10 @@
 package br.dev.brunorsch.ledger.server
 
+import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
+import br.dev.brunorsch.ledger.server.suporte.comAutorizacao
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -12,9 +17,6 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Sem `@Transactional` de propósito: a transação da criação do mês precisa

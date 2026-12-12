@@ -1,6 +1,9 @@
 package br.dev.brunorsch.ledger.server
 
 import br.dev.brunorsch.ledger.server.service.SessaoService
+import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
+import br.dev.brunorsch.ledger.server.suporte.TokenTestes
+import br.dev.brunorsch.ledger.server.suporte.comAutorizacao
 import com.google.firebase.auth.FirebaseAuth
 import io.mockk.clearMocks
 import io.mockk.mockk

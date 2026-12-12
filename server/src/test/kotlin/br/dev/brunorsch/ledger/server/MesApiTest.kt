@@ -1,5 +1,8 @@
 package br.dev.brunorsch.ledger.server
 
+import br.dev.brunorsch.ledger.server.suporte.SuportePostgres
+import br.dev.brunorsch.ledger.server.suporte.TokenTestes
+import br.dev.brunorsch.ledger.server.suporte.comAutorizacao
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired

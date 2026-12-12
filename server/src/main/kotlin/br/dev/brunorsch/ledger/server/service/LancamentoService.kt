@@ -11,6 +11,7 @@ import br.dev.brunorsch.ledger.server.exception.ValidacaoException
 import br.dev.brunorsch.ledger.server.repository.LancamentoRepository
 import br.dev.brunorsch.ledger.server.repository.MesRepository
 import org.springframework.stereotype.Service
+import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 
@@ -18,6 +19,7 @@ import java.util.UUID
 class LancamentoService(
 	private val lancamentoRepository: LancamentoRepository,
 	private val mesRepository: MesRepository,
+	private val clock: Clock,
 ) {
 
 	fun criar(mesIdPublico: UUID, usuarioId: Long, request: CriarLancamentoRequest): Lancamento {
@@ -31,7 +33,7 @@ class LancamentoService(
 				valor = request.valor,
 				pago = false,
 				descricao = request.descricao,
-			).atualizarPago(request.pago ?: false, request.pagoEm, Instant.now())
+			).atualizarPago(request.pago ?: false, request.pagoEm, Instant.now(clock))
 
 			TipoLancamento.RECEITA -> Lancamento.Receita(
 				valor = request.valor,
@@ -58,7 +60,7 @@ class LancamentoService(
 			is Lancamento.Despesa -> atual.copy(
 				descricao = request.descricao ?: atual.descricao,
 				valor = valor,
-			).atualizarPago(request.pago ?: atual.pago, request.pagoEm, Instant.now())
+			).atualizarPago(request.pago ?: atual.pago, request.pagoEm, Instant.now(clock))
 
 			is Lancamento.Receita -> atual.copy(
 				descricao = request.descricao ?: atual.descricao,

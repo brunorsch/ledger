@@ -1,4 +1,4 @@
-package br.dev.brunorsch.ledger.server
+package br.dev.brunorsch.ledger.server.suporte
 
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Import
