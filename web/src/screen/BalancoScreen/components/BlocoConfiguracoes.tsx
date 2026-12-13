@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Box, Interruptor } from '@/components'
+import { Botao, Box, Interruptor, Modal } from '@/components'
 import { useAlterarAlternancias } from '@/api/queries'
 import { ErroApi, type MesResponse } from '@/api/types'
+import { FormularioParametrosMes } from './FormularioParametrosMes'
 
 type BlocoConfiguracoesProps = {
   mes: MesResponse
@@ -10,9 +11,14 @@ type BlocoConfiguracoesProps = {
 export function BlocoConfiguracoes({ mes }: BlocoConfiguracoesProps) {
   const alternar = useAlterarAlternancias(mes.id)
   const [erro, setErro] = useState<string | null>(null)
+  const [editandoParametros, setEditandoParametros] = useState(false)
 
   const alternarInvestir = Boolean(mes.alternarInvestir)
   const alternarLazer = Boolean(mes.alternarLazer)
+
+  function fecharEdicaoParametros() {
+    setEditandoParametros(false)
+  }
 
   async function aoAlternarInvestir(ligado: boolean) {
     setErro(null)
@@ -56,7 +62,24 @@ export function BlocoConfiguracoes({ mes }: BlocoConfiguracoesProps) {
             {erro}
           </p>
         )}
+        <Botao variante="secundaria" tamanho="pequeno" onClick={() => setEditandoParametros(true)}>
+          Editar parâmetros
+        </Botao>
       </div>
+
+      <Modal
+        aberto={editandoParametros}
+        titulo="Parâmetros do mês"
+        onFechar={fecharEdicaoParametros}
+      >
+        {editandoParametros && (
+          <FormularioParametrosMes
+            mes={mes}
+            onSucesso={fecharEdicaoParametros}
+            onCancelar={fecharEdicaoParametros}
+          />
+        )}
+      </Modal>
     </Box>
   )
 }

@@ -2,6 +2,7 @@ package br.dev.brunorsch.ledger.server.controller
 
 import br.dev.brunorsch.ledger.server.domain.Dinheiro
 import br.dev.brunorsch.ledger.server.domain.DistribuicaoSobras
+import br.dev.brunorsch.ledger.server.domain.ParametrosCalculo
 import br.dev.brunorsch.ledger.server.dto.AlterarAlternanciasRequest
 import br.dev.brunorsch.ledger.server.dto.AlternanciasResponse
 import br.dev.brunorsch.ledger.server.dto.CriarMesRequest
@@ -27,6 +28,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -261,8 +263,93 @@ class MesControllerTest : SuporteControllerTest() {
 		}
 	}
 
+	@Nested
+	inner class AlterarParametrosCalculo {
+
+		@Test
+		fun deveRetornar200ComOMesAlteradoEValoresMonetariosComoString() {
+			val parametros = slot<ParametrosCalculo>()
+			every { mesService.alterarParametrosCalculo(mes.idPublico, USUARIO_ID, capture(parametros)) } answers {
+				mes.copy(parametrosCalculo = thirdArg())
+			}
+
+			mockMvc.put("/api/v1/meses/${mes.idPublico}/parametros-calculo") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = PARAMETROS_VALIDOS
+			}
+				.andExpect { status { isOk() } }
+				.andExpect { jsonPath("$.id") { value(mes.idPublico.toString()) } }
+				.andExpect { jsonPath("$.parametrosCalculo.percentuais.essenciais") { value(0.4) } }
+				.andExpect { jsonPath("$.parametrosCalculo.tetos.essenciais") { value("900.00") } }
+				.andExpect { jsonPath("$.parametrosCalculo.tetos.lazer") { value("400.00") } }
+
+			assertThat(parametros.captured.percentuais.lazer).isEqualByComparingTo(BigDecimal("0.20"))
+			assertThat(parametros.captured.tetos.essenciais).isEqualByComparingTo(Dinheiro("900.00"))
+		}
+
+		@ParameterizedTest(name = "corpo {0}")
+		@ValueSource(
+			strings = [
+				"",
+				"""{"versaoEsquema":1,"tetos":{"essenciais":"900.00","lazer":"400.00"}}""",
+				"""{"versaoEsquema":1,"percentuais":{"essenciais":0.40,"lazer":0.20},"tetos":{"essenciais":"abc","lazer":"400.00"}}""",
+				"""{"versaoEsquema":1,"percentuais":{"essenciais":0.40,"lazer":0.20},"tetos":{"essenciais":"-900.00","lazer":"400.00"}}""",
+			],
+		)
+		fun deveRetornar400SemChamarServiceQuandoCorpoForInvalido(corpo: String) {
+			mockMvc.put("/api/v1/meses/${mes.idPublico}/parametros-calculo") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = corpo
+			}
+				.andExpect { status { isBadRequest() } }
+				.andExpect { jsonPath("$.mensagem") { value("Requisição inválida") } }
+
+			verify(exactly = 0) { mesService.alterarParametrosCalculo(any(), any(), any()) }
+		}
+
+		@Test
+		fun deveRetornar400ComAMensagemDaValidacaoQuandoServiceRejeitarOsParametros() {
+			val mensagem = "A soma de percentuais.essenciais e percentuais.lazer não pode passar de 1 (100%)"
+			every { mesService.alterarParametrosCalculo(mes.idPublico, USUARIO_ID, any()) } throws ValidacaoException(mensagem)
+
+			mockMvc.put("/api/v1/meses/${mes.idPublico}/parametros-calculo") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = PARAMETROS_VALIDOS
+			}
+				.andExpect { status { isBadRequest() } }
+				.andExpect { jsonPath("$.mensagem") { value(mensagem) } }
+		}
+
+		@Test
+		fun deveRetornar404ComMensagemQuandoMesNaoForEncontrado() {
+			every { mesService.alterarParametrosCalculo(mes.idPublico, USUARIO_ID, any()) } throws MesNaoEncontradoException()
+
+			mockMvc.put("/api/v1/meses/${mes.idPublico}/parametros-calculo") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = PARAMETROS_VALIDOS
+			}
+				.andExpect { status { isNotFound() } }
+				.andExpect { jsonPath("$.mensagem") { value("Mês não encontrado para o usuário atual") } }
+		}
+
+		@Test
+		fun deveRetornar401QuandoNaoHouverToken() {
+			mockMvc.put("/api/v1/meses/${mes.idPublico}/parametros-calculo") {
+				contentType = MediaType.APPLICATION_JSON
+				content = PARAMETROS_VALIDOS
+			}
+				.andExpect { status { isUnauthorized() } }
+		}
+	}
+
 	private companion object {
 		const val USUARIO_ID = MesFixture.USUARIO_ID
+
+		const val PARAMETROS_VALIDOS = """{"versaoEsquema":1,"percentuais":{"essenciais":0.40,"lazer":0.20},"tetos":{"essenciais":"900.00","lazer":"400.00"}}"""
 
 		const val CORPO_VALIDO = """{"mesReferencia":"2026-10-01","parametrosCalculo":{"versaoEsquema":1,"percentuais":{"essenciais":0.50,"lazer":0.30},"tetos":{"essenciais":"1300.00","lazer":"700.00"}}}"""
 	}

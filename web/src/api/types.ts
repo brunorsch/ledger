@@ -75,19 +75,21 @@ export type AlternanciasResponse = {
   alternarLazer: boolean
 }
 
+export type ParametrosCalculoCorpo = {
+  versaoEsquema: number
+  percentuais: {
+    essenciais: number
+    lazer: number
+  }
+  tetos: {
+    essenciais: string
+    lazer: string
+  }
+}
+
 export type CriarMesCorpo = {
   mesReferencia: string
-  parametrosCalculo: {
-    versaoEsquema: number
-    percentuais: {
-      essenciais: number
-      lazer: number
-    }
-    tetos: {
-      essenciais: string
-      lazer: string
-    }
-  }
+  parametrosCalculo: ParametrosCalculoCorpo
   alternarInvestir: boolean
   alternarLazer: boolean
 }

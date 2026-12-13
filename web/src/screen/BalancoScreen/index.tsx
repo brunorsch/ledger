@@ -3,13 +3,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { ErroApi } from '@/api/types'
 import { useLancamentos, useMes, useSumario, useUltimoMes } from '@/api/queries'
 import { Botao, Modal } from '@/components'
-import { centavosDoValor } from '@/format/valor'
-import { percentualDaFracao } from '@/format/percentual'
 import { Header } from './components/Header'
 import { TelaCarregando } from './components/TelaCarregando'
 import { TelaErro } from './components/TelaErro'
 import { TelaPronto } from './components/TelaPronto'
 import { FormularioCriarMes } from './components/FormularioCriarMes'
+import { valoresDosParametros } from './components/parametrosFormulario'
 import { ModaisMes } from './components/ModaisMes'
 import type { ModalAtivo } from './components/types'
 
@@ -50,12 +49,7 @@ export default function BalancoScreen() {
 
   const valoresIniciaisFormulario = useMemo(() => {
     if (ultimoMes) {
-      return {
-        essenciais: percentualDaFracao(ultimoMes.parametrosCalculo.percentuais.essenciais),
-        lazer: percentualDaFracao(ultimoMes.parametrosCalculo.percentuais.lazer),
-        tetoEssenciais: centavosDoValor(ultimoMes.parametrosCalculo.tetos.essenciais),
-        tetoLazer: centavosDoValor(ultimoMes.parametrosCalculo.tetos.lazer),
-      }
+      return valoresDosParametros(ultimoMes.parametrosCalculo)
     }
 
     return {

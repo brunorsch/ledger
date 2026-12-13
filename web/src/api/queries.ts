@@ -4,6 +4,7 @@ import {
   alterarAlternancias,
   alterarGastoFixo,
   alterarLancamento,
+  alterarParametrosCalculo,
   criarGastoFixo,
   criarLancamento,
   criarMes,
@@ -22,6 +23,7 @@ import type {
   CriarGastoFixoCorpo,
   CriarLancamentoCorpo,
   CriarMesCorpo,
+  ParametrosCalculoCorpo,
 } from '@/api/types'
 
 const chaves = {
@@ -134,6 +136,19 @@ export function useAlterarAlternancias(mesId: string) {
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: chaves.sumario(mesId) })
       cliente.invalidateQueries({ queryKey: ['mes'] })
+    },
+  })
+}
+
+export function useAlterarParametrosCalculo(mesId: string) {
+  const cliente = useQueryClient()
+
+  return useMutation({
+    mutationFn: (corpo: ParametrosCalculoCorpo) => alterarParametrosCalculo(mesId, corpo),
+    onSuccess: () => {
+      cliente.invalidateQueries({ queryKey: chaves.sumario(mesId) })
+      cliente.invalidateQueries({ queryKey: ['mes'] })
+      cliente.invalidateQueries({ queryKey: chaves.ultimoMes() })
     },
   })
 }

@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 
 @Transactional
@@ -273,8 +274,75 @@ class MesApiTest : SuporteApiTest() {
 		}
 	}
 
+	@Nested
+	inner class AlterarParametrosCalculo {
+
+		@Test
+		fun deveDistribuirAsSobrasComOsNovosParametros() {
+			val mesId = criarMes()
+			criarLancamento(mesId, LancamentoFixture.criarReceitaRequest(valor = Dinheiro("1193.08")))
+
+			mockMvc.put("/api/v1/meses/$mesId/parametros-calculo") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = json(NOVOS_PARAMETROS)
+			}
+				.andExpect { status { isOk() } }
+				.andExpect { jsonPath("$.parametrosCalculo.tetos.essenciais") { value("900.00") } }
+
+			mockMvc.get("/api/v1/meses/$mesId/sumario") { comAutorizacao() }
+				.andExpect { jsonPath("$.distribuicao.essenciais") { value("477.23") } }
+				.andExpect { jsonPath("$.distribuicao.lazer") { value("238.62") } }
+				.andExpect { jsonPath("$.distribuicao.reservas") { value("477.23") } }
+		}
+
+		@Test
+		fun deveManterParametrosEDistribuicaoDosOutrosMeses() {
+			val outubro = criarMes(MesFixture.criarRequest(mesReferencia = OUTUBRO))
+			val novembro = criarMes(MesFixture.criarRequest(mesReferencia = NOVEMBRO))
+			criarLancamento(novembro, LancamentoFixture.criarReceitaRequest(valor = Dinheiro("1193.08")))
+
+			mockMvc.put("/api/v1/meses/$outubro/parametros-calculo") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = json(NOVOS_PARAMETROS)
+			}
+
+			mockMvc.get("/api/v1/meses/$novembro") { comAutorizacao() }
+				.andExpect { jsonPath("$.parametrosCalculo.percentuais.essenciais") { value(0.5) } }
+				.andExpect { jsonPath("$.parametrosCalculo.percentuais.lazer") { value(0.3) } }
+				.andExpect { jsonPath("$.parametrosCalculo.tetos.essenciais") { value("1300.00") } }
+				.andExpect { jsonPath("$.parametrosCalculo.tetos.lazer") { value("700.00") } }
+			mockMvc.get("/api/v1/meses/$novembro/sumario") { comAutorizacao() }
+				.andExpect { jsonPath("$.distribuicao.essenciais") { value("596.54") } }
+				.andExpect { jsonPath("$.distribuicao.lazer") { value("357.92") } }
+				.andExpect { jsonPath("$.distribuicao.reservas") { value("238.62") } }
+		}
+
+		@Test
+		fun deveRetornar404SemAlterarQuandoMesForDeOutroUsuario() {
+			val mesId = criarMes(uid = TokenTestes.UID_OUTRO)
+
+			mockMvc.put("/api/v1/meses/$mesId/parametros-calculo") {
+				comAutorizacao()
+				contentType = MediaType.APPLICATION_JSON
+				content = json(NOVOS_PARAMETROS)
+			}
+				.andExpect { status { isNotFound() } }
+
+			mockMvc.get("/api/v1/meses/$mesId") { comAutorizacao(TokenTestes.UID_OUTRO) }
+				.andExpect { jsonPath("$.parametrosCalculo.tetos.essenciais") { value("1300.00") } }
+		}
+	}
+
 	companion object {
 		private val OUTUBRO: LocalDate = MesFixture.MES_REFERENCIA
 		private val NOVEMBRO: LocalDate = LocalDate.of(2026, 11, 1)
+		private val NOVOS_PARAMETROS = ParametrosCalculoFixture.parametrosCalculo(
+			percentualEssenciais = BigDecimal("0.40"),
+			percentualLazer = BigDecimal("0.20"),
+			tetoEssenciais = Dinheiro("900.00"),
+			tetoLazer = Dinheiro("400.00"),
+		)
 	}
 }

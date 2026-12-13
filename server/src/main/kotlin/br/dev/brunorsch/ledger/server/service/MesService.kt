@@ -2,6 +2,7 @@ package br.dev.brunorsch.ledger.server.service
 
 import br.dev.brunorsch.ledger.server.domain.DistribuicaoSobras
 import br.dev.brunorsch.ledger.server.domain.Mes
+import br.dev.brunorsch.ledger.server.domain.ParametrosCalculo
 import br.dev.brunorsch.ledger.server.domain.Sumario
 import br.dev.brunorsch.ledger.server.dto.AlterarAlternanciasRequest
 import br.dev.brunorsch.ledger.server.dto.AlternanciasResponse
@@ -37,11 +38,9 @@ class MesService(
 	 */
 	@Transactional
 	fun criar(request: CriarMesRequest, usuarioId: Long): Mes {
-		try {
+		executarValidacao {
 			Mes.validarMesReferenciaPrimeiroDia(request.mesReferencia)
 			request.parametrosCalculo.validar()
-		} catch (ex: IllegalArgumentException) {
-			throw ValidacaoException(ex.message!!)
 		}
 
 		val mes = Mes(
@@ -134,5 +133,25 @@ class MesService(
 			alternarLazer = request.alternarLazer ?: mes.alternarLazer,
 		)
 		return AlternanciasResponse.fromDomain(mesRepository.save(atualizado))
+	}
+
+	/**
+	 * Substitui os parâmetros de cálculo gravados no mês. Só este mês muda: os
+	 * outros meses guardam a própria cópia dos parâmetros.
+	 */
+	fun alterarParametrosCalculo(idPublico: UUID, usuarioId: Long, parametros: ParametrosCalculo): Mes {
+		val mes = mesRepository.findByIdPublicoAndUsuarioId(idPublico, usuarioId)
+			?: throw MesNaoEncontradoException()
+
+		executarValidacao { parametros.validar() }
+		return mesRepository.save(mes.copy(parametrosCalculo = parametros))
+	}
+
+	private fun executarValidacao(validacao: () -> Unit) {
+		try {
+			validacao()
+		} catch (ex: IllegalArgumentException) {
+			throw ValidacaoException(ex.message!!)
+		}
 	}
 }

@@ -1,5 +1,6 @@
 package br.dev.brunorsch.ledger.server.controller
 
+import br.dev.brunorsch.ledger.server.domain.ParametrosCalculo
 import br.dev.brunorsch.ledger.server.dto.AlterarAlternanciasRequest
 import br.dev.brunorsch.ledger.server.dto.AlternanciasResponse
 import br.dev.brunorsch.ledger.server.dto.CriarMesRequest
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -78,5 +80,15 @@ class MesController(
 	): AlternanciasResponse {
 		val usuarioId = usuarioAutenticadoService.resolver(authentication)
 		return mesService.alterarAlternancias(id, usuarioId, request)
+	}
+
+	@PutMapping("/{id}/parametros-calculo")
+	fun alterarParametrosCalculo(
+		@PathVariable id: UUID,
+		@RequestBody parametros: ParametrosCalculo,
+		authentication: Authentication,
+	): MesResponse {
+		val usuarioId = usuarioAutenticadoService.resolver(authentication)
+		return MesResponse.fromDomain(mesService.alterarParametrosCalculo(id, usuarioId, parametros))
 	}
 }

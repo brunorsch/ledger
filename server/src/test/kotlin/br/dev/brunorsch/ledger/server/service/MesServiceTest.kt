@@ -258,6 +258,49 @@ class MesServiceTest {
 		}
 	}
 
+	@Nested
+	inner class AlterarParametrosCalculo {
+
+		private val novosParametros = ParametrosCalculoFixture.parametrosCalculo(
+			percentualEssenciais = BigDecimal("0.40"),
+			percentualLazer = BigDecimal("0.20"),
+			tetoEssenciais = Dinheiro("900.00"),
+			tetoLazer = Dinheiro("400.00"),
+		)
+
+		@Test
+		fun deveSalvarOMesComOsNovosParametrosEManterOResto() {
+			val mesSalvo = slot<Mes>()
+			every { mesRepository.findByIdPublicoAndUsuarioId(mes.idPublico, USUARIO_ID) } returns mes
+			every { mesRepository.save(capture(mesSalvo)) } answers { firstArg() }
+
+			val alterado = mesService.alterarParametrosCalculo(mes.idPublico, USUARIO_ID, novosParametros)
+
+			assertThat(alterado.parametrosCalculo).isEqualTo(novosParametros)
+			assertThat(mesSalvo.captured).isEqualTo(mes.copy(parametrosCalculo = novosParametros))
+		}
+
+		@Test
+		fun deveLancarValidacaoSemSalvarQuandoParametrosForemInvalidos() {
+			val invalidos = ParametrosCalculoFixture.parametrosCalculo(percentualEssenciais = BigDecimal("-0.10"))
+			every { mesRepository.findByIdPublicoAndUsuarioId(mes.idPublico, USUARIO_ID) } returns mes
+
+			assertThatThrownBy { mesService.alterarParametrosCalculo(mes.idPublico, USUARIO_ID, invalidos) }
+				.isInstanceOf(ValidacaoException::class.java)
+				.hasMessageContaining("percentuais.essenciais")
+			verify(exactly = 0) { mesRepository.save(any<Mes>()) }
+		}
+
+		@Test
+		fun deveLancarMesNaoEncontradoSemSalvarQuandoMesForDeOutroUsuario() {
+			every { mesRepository.findByIdPublicoAndUsuarioId(mes.idPublico, OUTRO_USUARIO_ID) } returns null
+
+			assertThatThrownBy { mesService.alterarParametrosCalculo(mes.idPublico, OUTRO_USUARIO_ID, novosParametros) }
+				.isInstanceOf(MesNaoEncontradoException::class.java)
+			verify(exactly = 0) { mesRepository.save(any<Mes>()) }
+		}
+	}
+
 	private companion object {
 		const val USUARIO_ID = MesFixture.USUARIO_ID
 		const val OUTRO_USUARIO_ID = 2L

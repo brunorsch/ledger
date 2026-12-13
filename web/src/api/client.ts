@@ -13,6 +13,7 @@ import type {
   LancamentoResponse,
   MesResponse,
   MesSumarioResponse,
+  ParametrosCalculoCorpo,
 } from '@/api/types'
 
 const API_BASE = '/api/v1'
@@ -147,6 +148,16 @@ export async function alterarAlternancias(
 ): Promise<AlternanciasResponse> {
   return requisicao<AlternanciasResponse>(`${API_BASE}/meses/${mesId}/alternancias`, {
     method: 'PATCH',
+    body: JSON.stringify(corpo),
+  })
+}
+
+export async function alterarParametrosCalculo(
+  mesId: string,
+  corpo: ParametrosCalculoCorpo
+): Promise<MesResponse> {
+  return requisicao<MesResponse>(`${API_BASE}/meses/${mesId}/parametros-calculo`, {
+    method: 'PUT',
     body: JSON.stringify(corpo),
   })
 }

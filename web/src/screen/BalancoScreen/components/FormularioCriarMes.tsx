@@ -1,27 +1,18 @@
 import { useState, type FormEvent } from 'react'
-import { Botao, CampoPercentual, CampoValor } from '@/components'
+import { Botao } from '@/components'
 import { ErroApi } from '@/api/types'
 import { useCriarMes } from '@/api/queries'
-import { valorDosCentavos } from '@/format/valor'
-import { fracaoDoPercentual } from '@/format/percentual'
-
-const VERSAO_ESQUEMA_PADRAO = 1
-
-type ValoresIniciais = {
-  essenciais: string
-  lazer: string
-  tetoEssenciais: string
-  tetoLazer: string
-}
-
-type ErrosFormulario = {
-  essenciais?: string
-  lazer?: string
-}
+import { CamposParametros } from './CamposParametros'
+import {
+  parametrosCalculoDosValores,
+  validarValoresParametros,
+  type ErrosParametros,
+  type ValoresParametros,
+} from './parametrosFormulario'
 
 type FormularioCriarMesProps = {
   referencia: string
-  valoresIniciais: ValoresIniciais
+  valoresIniciais: ValoresParametros
   usandoPadroes: boolean
   carregandoUltimoMes: boolean
   alternarInvestir: boolean
@@ -42,11 +33,8 @@ export function FormularioCriarMes({
 }: FormularioCriarMesProps) {
   const criar = useCriarMes(referencia)
 
-  const [essenciais, setEssenciais] = useState(valoresIniciais.essenciais)
-  const [lazer, setLazer] = useState(valoresIniciais.lazer)
-  const [tetoEssenciais, setTetoEssenciais] = useState(valoresIniciais.tetoEssenciais)
-  const [tetoLazer, setTetoLazer] = useState(valoresIniciais.tetoLazer)
-  const [erros, setErros] = useState<ErrosFormulario>({})
+  const [valores, setValores] = useState(valoresIniciais)
+  const [erros, setErros] = useState<ErrosParametros>({})
   const [erroGeral, setErroGeral] = useState<string | null>(null)
 
   if (carregandoUltimoMes) {
@@ -58,45 +46,18 @@ export function FormularioCriarMes({
     )
   }
 
-  function validar(): boolean {
-    const proximosErros: ErrosFormulario = {}
-
-    if (essenciais === '') {
-      proximosErros.essenciais = 'Informe um percentual entre 0 e 100.'
-    }
-
-    if (lazer === '') {
-      proximosErros.lazer = 'Informe um percentual entre 0 e 100.'
-    }
-
-    if (Number(essenciais) + Number(lazer) > 100) {
-      proximosErros.lazer = 'A soma dos percentuais não pode passar de 100%.'
-    }
-
-    setErros(proximosErros)
-    return Object.keys(proximosErros).length === 0
-  }
-
   async function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     setErroGeral(null)
 
-    if (!validar()) return
+    const proximosErros = validarValoresParametros(valores)
+    setErros(proximosErros)
+    if (Object.keys(proximosErros).length > 0) return
 
     try {
       await criar.mutateAsync({
         mesReferencia: `${referencia}-01`,
-        parametrosCalculo: {
-          versaoEsquema: VERSAO_ESQUEMA_PADRAO,
-          percentuais: {
-            essenciais: fracaoDoPercentual(essenciais),
-            lazer: fracaoDoPercentual(lazer),
-          },
-          tetos: {
-            essenciais: valorDosCentavos(tetoEssenciais),
-            lazer: valorDosCentavos(tetoLazer),
-          },
-        },
+        parametrosCalculo: parametrosCalculoDosValores(valores),
         alternarInvestir,
         alternarLazer,
       })
@@ -113,39 +74,12 @@ export function FormularioCriarMes({
         <p className="text-sm text-muted">Parâmetros iniciais sugeridos</p>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
-        <CampoPercentual
-          label="Essenciais"
-          percentual={essenciais}
-          onAlterar={setEssenciais}
-          erro={erros.essenciais}
-          disabled={criar.isPending}
-        />
-
-        <CampoPercentual
-          label="Lazer"
-          percentual={lazer}
-          onAlterar={setLazer}
-          erro={erros.lazer}
-          disabled={criar.isPending}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <CampoValor
-          label="Teto essenciais (R$)"
-          centavos={tetoEssenciais}
-          onAlterar={setTetoEssenciais}
-          disabled={criar.isPending}
-        />
-
-        <CampoValor
-          label="Teto lazer (R$)"
-          centavos={tetoLazer}
-          onAlterar={setTetoLazer}
-          disabled={criar.isPending}
-        />
-      </div>
+      <CamposParametros
+        valores={valores}
+        erros={erros}
+        disabled={criar.isPending}
+        onAlterar={setValores}
+      />
 
       {erroGeral && (
         <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
