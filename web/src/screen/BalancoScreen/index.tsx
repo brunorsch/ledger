@@ -1,14 +1,13 @@
 import { useParams, useLoaderData } from 'react-router-dom'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ErroApi } from '@/api/types'
-import { useLancamentos, useMes, useSumario, useUltimoMes } from '@/api/queries'
+import { useLancamentos, useMes, useParametrosPadrao, useSumario } from '@/api/queries'
 import { Botao, Modal } from '@/components'
 import { Header } from './components/Header'
 import { TelaCarregando } from './components/TelaCarregando'
 import { TelaErro } from './components/TelaErro'
 import { TelaPronto } from './components/TelaPronto'
 import { FormularioCriarMes } from './components/FormularioCriarMes'
-import { valoresDosParametros } from './components/parametrosFormulario'
 import { ModaisMes } from './components/ModaisMes'
 import type { ModalAtivo } from './components/types'
 
@@ -41,28 +40,15 @@ export default function BalancoScreen() {
   const [modalAtivo, setModalAtivo] = useState<ModalAtivo>(null)
   const [modalCriarMesAberto, setModalCriarMesAberto] = useState(false)
 
-  const { data: ultimoMes, isLoading: carregandoUltimoMes } = useUltimoMes(modalCriarMesAberto)
+  const {
+    data: parametrosPadrao,
+    isLoading: carregandoParametrosPadrao,
+    error: erroParametrosPadrao,
+  } = useParametrosPadrao(modalCriarMesAberto)
 
   const carregando = carregandoMes || carregandoSumario || carregandoLancamentos
   const erro = erroMes || erroSumario || erroLancamentos
   const mesNaoExiste = erroMes instanceof ErroApi && erroMes.status === 404
-
-  const valoresIniciaisFormulario = useMemo(() => {
-    if (ultimoMes) {
-      return valoresDosParametros(ultimoMes.parametrosCalculo)
-    }
-
-    return {
-      essenciais: '50',
-      lazer: '30',
-      tetoEssenciais: '',
-      tetoLazer: '',
-    }
-  }, [ultimoMes])
-
-  const usandoPadroes = !ultimoMes && !carregandoUltimoMes
-  const alternarInvestir = ultimoMes?.alternarInvestir ?? true
-  const alternarLazer = ultimoMes?.alternarLazer ?? true
 
   function fecharModal() {
     setModalAtivo(null)
@@ -108,17 +94,16 @@ export default function BalancoScreen() {
           titulo="Criar mês"
           onFechar={fecharModalCriarMes}
         >
-          <FormularioCriarMes
-            key={`${modalCriarMesAberto ? 'aberto' : 'fechado'}-${ultimoMes?.id ?? 'padrao'}`}
-            referencia={referenciaValida}
-            valoresIniciais={valoresIniciaisFormulario}
-            usandoPadroes={usandoPadroes}
-            carregandoUltimoMes={carregandoUltimoMes}
-            alternarInvestir={alternarInvestir}
-            alternarLazer={alternarLazer}
-            onSucesso={aoCriarMesComSucesso}
-            onCancelar={fecharModalCriarMes}
-          />
+          {modalCriarMesAberto && (
+            <FormularioCriarMes
+              referencia={referenciaValida}
+              parametrosPadrao={parametrosPadrao}
+              carregandoParametros={carregandoParametrosPadrao}
+              erroParametros={Boolean(erroParametrosPadrao)}
+              onSucesso={aoCriarMesComSucesso}
+              onCancelar={fecharModalCriarMes}
+            />
+          )}
         </Modal>
       </div>
     )

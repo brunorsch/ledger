@@ -139,6 +139,39 @@ class MigracoesPostgresTest : SuportePostgres() {
 	}
 
 	@Test
+	fun deveTerParametrosPadraoComJsonbObrigatorioUmaLinhaPorUsuarioEFkParaUsuarios() {
+		val tipo = jdbcTemplate.queryForObject(
+			"SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'parametros_padrao' AND column_name = 'parametros_calculo'",
+			String::class.java,
+		)
+		val anulavel = jdbcTemplate.queryForObject(
+			"SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'parametros_padrao' AND column_name = 'parametros_calculo'",
+			String::class.java,
+		)
+		val fkUsuarios = jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM pg_constraint WHERE conrelid = 'parametros_padrao'::regclass AND contype = 'f' AND confrelid = 'usuarios'::regclass",
+			Long::class.java,
+		)
+		val unicoPorUsuario = jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM pg_constraint WHERE conrelid = 'parametros_padrao'::regclass AND contype = 'u' AND conname = 'uk_parametros_padrao_usuario'",
+			Long::class.java,
+		)
+
+		assertThat(tipo).isEqualTo("jsonb")
+		assertThat(anulavel).isEqualTo("NO")
+		assertThat(fkUsuarios).isEqualTo(1L)
+		assertThat(unicoPorUsuario).isEqualTo(1L)
+	}
+
+	@Test
+	fun deveRejeitarParametrosPadraoSemVersaoEsquema() {
+		assertThatThrownBy {
+			jdbcTemplate.update("INSERT INTO parametros_padrao (usuario_id, parametros_calculo) VALUES (1, '{}')")
+		}
+			.isInstanceOf(DataIntegrityViolationException::class.java)
+	}
+
+	@Test
 	fun `seed insere um unico usuario com id 1`() {
 		val linhas = jdbcTemplate.queryForList("SELECT id, identity_provider FROM usuarios WHERE id = 1")
 

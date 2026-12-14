@@ -1,5 +1,6 @@
 package br.dev.brunorsch.ledger.server.suporte
 
+import br.dev.brunorsch.ledger.server.domain.ParametrosCalculo
 import br.dev.brunorsch.ledger.server.dto.CriarGastoFixoRequest
 import br.dev.brunorsch.ledger.server.dto.CriarLancamentoRequest
 import br.dev.brunorsch.ledger.server.dto.CriarMesRequest
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import tools.jackson.databind.json.JsonMapper
 
 /**
@@ -51,6 +53,18 @@ abstract class SuporteApiTest : SuportePostgres() {
 		request: CriarLancamentoRequest = LancamentoFixture.criarDespesaRequest(),
 		uid: String = TokenTestes.UID_PADRAO,
 	): String = criar("/api/v1/meses/$mesId/lancamentos", request, uid)
+
+	fun alterarParametrosPadrao(
+		parametros: ParametrosCalculo,
+		uid: String = TokenTestes.UID_PADRAO,
+	) {
+		mockMvc.put("/api/v1/parametros-padrao") {
+			comAutorizacao(uid)
+			contentType = MediaType.APPLICATION_JSON
+			content = json(parametros)
+		}
+			.andExpect { status { isOk() } }
+	}
 
 	private fun criar(uri: String, request: Any, uid: String): String {
 		val resposta = mockMvc.post(uri) {

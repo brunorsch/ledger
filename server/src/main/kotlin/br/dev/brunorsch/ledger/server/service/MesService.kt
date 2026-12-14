@@ -38,7 +38,7 @@ class MesService(
 	 */
 	@Transactional
 	fun criar(request: CriarMesRequest, usuarioId: Long): Mes {
-		executarValidacao {
+		ValidacaoException.converter {
 			Mes.validarMesReferenciaPrimeiroDia(request.mesReferencia)
 			request.parametrosCalculo.validar()
 		}
@@ -143,15 +143,7 @@ class MesService(
 		val mes = mesRepository.findByIdPublicoAndUsuarioId(idPublico, usuarioId)
 			?: throw MesNaoEncontradoException()
 
-		executarValidacao { parametros.validar() }
+		ValidacaoException.converter { parametros.validar() }
 		return mesRepository.save(mes.copy(parametrosCalculo = parametros))
-	}
-
-	private fun executarValidacao(validacao: () -> Unit) {
-		try {
-			validacao()
-		} catch (ex: IllegalArgumentException) {
-			throw ValidacaoException(ex.message!!)
-		}
 	}
 }

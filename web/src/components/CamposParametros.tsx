@@ -1,4 +1,5 @@
-import { CampoPercentual, CampoValor } from '@/components'
+import { CampoPercentual } from './CampoPercentual'
+import { CampoValor } from './CampoValor'
 import type { ErrosParametros, ValoresParametros } from './parametrosFormulario'
 
 type CamposParametrosProps = {

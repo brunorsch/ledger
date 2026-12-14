@@ -1,6 +1,7 @@
 export { Botao } from './Botao'
 export { Box } from './Box'
 export { CampoPercentual } from './CampoPercentual'
+export { CamposParametros } from './CamposParametros'
 export { CampoValor } from './CampoValor'
 export { CampoTexto } from './CampoTexto'
 export { Interruptor } from './Interruptor'

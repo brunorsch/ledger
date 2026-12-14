@@ -1,6 +1,7 @@
 package br.dev.brunorsch.ledger.server.domain
 
 import br.dev.brunorsch.ledger.server.fixture.ParametrosCalculoFixture
+import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Nested
@@ -10,6 +11,26 @@ import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 
 class ParametrosCalculoTest {
+
+	@Nested
+	inner class Padrao {
+
+		@Test
+		fun deveTerOsPercentuaisETetosDoDocumento() {
+			val padrao = ParametrosCalculo.PADRAO
+
+			assertThat(padrao.versaoEsquema).isEqualTo(1)
+			assertThat(padrao.percentuais.essenciais).isEqualByComparingTo(BigDecimal("0.50"))
+			assertThat(padrao.percentuais.lazer).isEqualByComparingTo(BigDecimal("0.30"))
+			assertThat(padrao.tetos.essenciais).isEqualByComparingTo(Dinheiro("1300.00"))
+			assertThat(padrao.tetos.lazer).isEqualByComparingTo(Dinheiro("700.00"))
+		}
+
+		@Test
+		fun deveSerValido() {
+			assertThatCode { ParametrosCalculo.PADRAO.validar() }.doesNotThrowAnyException()
+		}
+	}
 
 	@Nested
 	inner class Validar {

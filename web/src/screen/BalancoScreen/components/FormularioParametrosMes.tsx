@@ -1,14 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { Botao } from '@/components'
+import { Botao, CamposParametros } from '@/components'
 import { ErroApi, type MesResponse } from '@/api/types'
 import { useAlterarParametrosCalculo } from '@/api/queries'
-import { CamposParametros } from './CamposParametros'
 import {
   parametrosCalculoDosValores,
   validarValoresParametros,
   valoresDosParametros,
   type ErrosParametros,
-} from './parametrosFormulario'
+} from '@/components/parametrosFormulario'
 
 type FormularioParametrosMesProps = {
   mes: MesResponse

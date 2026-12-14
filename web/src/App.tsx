@@ -10,6 +10,7 @@ import {
 import { AppLayout } from '@/layout/AppLayout'
 import { RedirecionarParaMesAtual } from '@/layout/RedirecionarParaMesAtual'
 import BalancoScreen from '@/screen/BalancoScreen'
+import ConfiguracoesScreen from '@/screen/ConfiguracoesScreen'
 import GastosFixosScreen from '@/screen/GastosFixosScreen'
 import LoginScreen from '@/screen/LoginScreen'
 import { TelaCarregando } from '@/components'
@@ -75,6 +76,10 @@ const router = createBrowserRouter([
       {
         path: 'gastos-fixos',
         element: <GastosFixosScreen />,
+      },
+      {
+        path: 'configuracoes',
+        element: <ConfiguracoesScreen />,
       },
       {
         path: '*',

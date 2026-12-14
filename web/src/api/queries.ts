@@ -5,14 +5,15 @@ import {
   alterarGastoFixo,
   alterarLancamento,
   alterarParametrosCalculo,
+  alterarParametrosPadrao,
   criarGastoFixo,
   criarLancamento,
   criarMes,
   listarGastosFixos,
   listarLancamentos,
   obterMesPorReferencia,
+  obterParametrosPadrao,
   obterSumario,
-  obterUltimoMes,
   removerGastoFixo,
   removerLancamento,
 } from '@/api/client'
@@ -28,10 +29,10 @@ import type {
 
 const chaves = {
   mes: (referencia: string) => ['mes', referencia] as const,
-  ultimoMes: () => ['ultimo-mes'] as const,
   sumario: (mesId: string) => ['sumario', mesId] as const,
   lancamentos: (mesId: string) => ['lancamentos', mesId] as const,
   gastosFixos: () => ['gastos-fixos'] as const,
+  parametrosPadrao: () => ['parametros-padrao'] as const,
 }
 
 export function useMes(referencia: string) {
@@ -39,14 +40,6 @@ export function useMes(referencia: string) {
     queryKey: chaves.mes(referencia),
     queryFn: () => obterMesPorReferencia(referencia),
     retry: false,
-  })
-}
-
-export function useUltimoMes(habilitado: boolean) {
-  return useQuery({
-    queryKey: chaves.ultimoMes(),
-    queryFn: obterUltimoMes,
-    enabled: habilitado,
   })
 }
 
@@ -148,7 +141,25 @@ export function useAlterarParametrosCalculo(mesId: string) {
     onSuccess: () => {
       cliente.invalidateQueries({ queryKey: chaves.sumario(mesId) })
       cliente.invalidateQueries({ queryKey: ['mes'] })
-      cliente.invalidateQueries({ queryKey: chaves.ultimoMes() })
+    },
+  })
+}
+
+export function useParametrosPadrao(habilitado = true) {
+  return useQuery({
+    queryKey: chaves.parametrosPadrao(),
+    queryFn: obterParametrosPadrao,
+    enabled: habilitado,
+  })
+}
+
+export function useAlterarParametrosPadrao() {
+  const cliente = useQueryClient()
+
+  return useMutation({
+    mutationFn: (corpo: ParametrosCalculoCorpo) => alterarParametrosPadrao(corpo),
+    onSuccess: () => {
+      cliente.invalidateQueries({ queryKey: chaves.parametrosPadrao() })
     },
   })
 }

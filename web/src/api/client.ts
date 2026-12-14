@@ -14,6 +14,7 @@ import type {
   MesResponse,
   MesSumarioResponse,
   ParametrosCalculoCorpo,
+  ParametrosCalculoResponse,
 } from '@/api/types'
 
 const API_BASE = '/api/v1'
@@ -87,10 +88,6 @@ export async function obterMesPorReferencia(referencia: string): Promise<MesResp
   return requisicao<MesResponse>(`${API_BASE}/meses?referencia=${encodeURIComponent(referencia)}`)
 }
 
-export async function obterUltimoMes(): Promise<MesResponse> {
-  return requisicao<MesResponse>(`${API_BASE}/meses/ultimo`)
-}
-
 export async function criarMes(corpo: CriarMesCorpo): Promise<MesResponse> {
   return requisicao<MesResponse>(`${API_BASE}/meses`, {
     method: 'POST',
@@ -157,6 +154,19 @@ export async function alterarParametrosCalculo(
   corpo: ParametrosCalculoCorpo
 ): Promise<MesResponse> {
   return requisicao<MesResponse>(`${API_BASE}/meses/${mesId}/parametros-calculo`, {
+    method: 'PUT',
+    body: JSON.stringify(corpo),
+  })
+}
+
+export async function obterParametrosPadrao(): Promise<ParametrosCalculoResponse> {
+  return requisicao<ParametrosCalculoResponse>(`${API_BASE}/parametros-padrao`)
+}
+
+export async function alterarParametrosPadrao(
+  corpo: ParametrosCalculoCorpo
+): Promise<ParametrosCalculoResponse> {
+  return requisicao<ParametrosCalculoResponse>(`${API_BASE}/parametros-padrao`, {
     method: 'PUT',
     body: JSON.stringify(corpo),
   })

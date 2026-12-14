@@ -43,4 +43,14 @@ data class ParametrosCalculo(
 		val essenciais: Dinheiro,
 		val lazer: Dinheiro,
 	)
+
+	companion object {
+
+		/** Parâmetros do documento original, usados enquanto o usuário não configura os seus. */
+		val PADRAO = ParametrosCalculo(
+			versaoEsquema = 1,
+			percentuais = Percentuais(essenciais = BigDecimal("0.50"), lazer = BigDecimal("0.30")),
+			tetos = Tetos(essenciais = Dinheiro("1300.00"), lazer = Dinheiro("700.00")),
+		)
+	}
 }
